@@ -472,15 +472,14 @@ impl crate::saml::SamlConfig for Config {
     fn saml_port(&self) -> u16 {
         self.saml_port
     }
-    fn gateway_host(&self) -> &str {
-        // shortcut: the saml module wants &str; a non-UTF-8 host gives "". Make it take bytes.
-        std::str::from_utf8(&self.gateway_host).unwrap_or("")
+    fn gateway_host(&self) -> &[u8] {
+        &self.gateway_host
     }
     fn gateway_port(&self) -> u16 {
         self.gateway_port
     }
-    fn realm(&self) -> &str {
-        std::str::from_utf8(&self.realm).unwrap_or("")
+    fn realm(&self) -> &[u8] {
+        &self.realm
     }
 }
 

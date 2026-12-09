@@ -43,7 +43,7 @@ pub fn run(mut cfg: Config, ui: &dyn Ui) -> i32 {
             Level::Debug => log_debug!("{msg}\n"),
         };
         match saml::wait_for_http_request(&cfg, &Signalled, &mut sink) {
-            Ok(id) => cfg.saml_session_id = id.into_bytes(),
+            Ok(id) => cfg.saml_session_id = id,
             Err(_) => {
                 log_error!("Failed to retrieve SAML cookie from HTTP\n");
                 return 1;

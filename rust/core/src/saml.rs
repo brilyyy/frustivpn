@@ -14,9 +14,9 @@ use std::time::{Duration, Instant};
 /// The settings the listener reads from `struct vpn_config`.
 pub trait SamlConfig {
     fn saml_port(&self) -> u16;
-    fn gateway_host(&self) -> &str;
+    fn gateway_host(&self) -> &[u8];
     fn gateway_port(&self) -> u16;
-    fn realm(&self) -> &str;
+    fn realm(&self) -> &[u8];
 }
 
 /// Cooperative cancel, e.g. `tunnel::Handle::is_cancelled`.
@@ -54,9 +54,9 @@ fn errstr(e: &std::io::Error) -> String {
 }
 
 /// `url_encode` of http.c (kept here so this module has no dependency on `http`).
-fn url_encode(s: &str) -> String {
+fn url_encode(s: &[u8]) -> String {
     let mut out = String::new();
-    for &b in s.as_bytes() {
+    for &b in s {
         if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
             out.push(b as char);
         } else {
@@ -66,7 +66,8 @@ fn url_encode(s: &str) -> String {
     out
 }
 
-/// The line `print_url` logs.
+/// The line `print_url` logs. Host bytes that are not UTF-8 travel as `log::encode` text, which
+/// the `log_*!` macros turn back into the original bytes.
 pub fn auth_url<C: SamlConfig>(cfg: &C) -> String {
     let realm = if cfg.realm().is_empty() {
         String::new()
@@ -75,7 +76,7 @@ pub fn auth_url<C: SamlConfig>(cfg: &C) -> String {
     };
     format!(
         "Authenticate at 'https://{}:{}/remote/saml/start?redirect=1{}'",
-        cfg.gateway_host(),
+        crate::log::encode(cfg.gateway_host()),
         cfg.gateway_port(),
         realm
     )
@@ -154,7 +155,7 @@ pub fn wait_for_http_request<C: SamlConfig, H: Cancel>(
     cfg: &C,
     handle: &H,
     log: &mut dyn FnMut(Level, &str),
-) -> Result<String, SamlError> {
+) -> Result<Vec<u8>, SamlError> {
     run(cfg, handle, log, Duration::from_secs(10))
 }
 
@@ -163,7 +164,7 @@ fn run<C: SamlConfig, H: Cancel>(
     handle: &H,
     log: &mut dyn FnMut(Level, &str),
     wait: Duration,
-) -> Result<String, SamlError> {
+) -> Result<Vec<u8>, SamlError> {
     let port = cfg.saml_port();
     // std sets SO_REUSEADDR on Unix; its backlog is larger than the C's 3.
     let listener = match TcpListener::bind((Ipv4Addr::LOCALHOST, port)) {
@@ -238,7 +239,7 @@ fn run<C: SamlConfig, H: Cancel>(
         );
         return Err(SamlError::NoToken);
     }
-    Ok(String::from_utf8_lossy(&session_id).into_owned())
+    Ok(session_id)
 }
 
 #[cfg(test)]
@@ -251,14 +252,14 @@ mod tests {
         fn saml_port(&self) -> u16 {
             self.0
         }
-        fn gateway_host(&self) -> &str {
-            "gw.example.com"
+        fn gateway_host(&self) -> &[u8] {
+            b"gw.example.com"
         }
         fn gateway_port(&self) -> u16 {
             443
         }
-        fn realm(&self) -> &str {
-            "my realm"
+        fn realm(&self) -> &[u8] {
+            b"my realm"
         }
     }
     struct H(AtomicBool);
@@ -309,7 +310,7 @@ mod tests {
         let good = get(port, "GET /?id=abc-123&x=1 HTTP/1.1\r\n\r\n");
         assert!(good.contains("You may close this browser tab now."));
         let (r, lines) = t.join().unwrap();
-        assert_eq!(r, Ok("abc-123".to_string()));
+        assert_eq!(r, Ok(b"abc-123".to_vec()));
         let msgs: Vec<&str> = lines.iter().map(|l| l.1.as_str()).collect();
         assert_eq!(
             msgs[0],
