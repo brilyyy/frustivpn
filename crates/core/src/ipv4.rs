@@ -1036,6 +1036,10 @@ fn del_nameservers(path: &Path, ip4: &Ipv4Config) -> i32 {
 }
 
 #[cfg(test)]
+#[cfg_attr(
+    windows,
+    allow(dead_code, reason = "helpers of the macOS/Linux route tests")
+)]
 mod tests {
     use super::*;
 
