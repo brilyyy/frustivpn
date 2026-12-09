@@ -1,0 +1,15 @@
+{
+  "unit": "reference/src/xml.c",
+  "files": 1,
+  "fingerprint": "d70135fb02b2da6b",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 771,
+  "cases_hash": "7b6f478fd547cd28",
+  "generated": 771,
+  "dropped": 0,
+  "inapplicable": 0
+}

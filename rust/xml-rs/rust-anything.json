@@ -1,0 +1,62 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "reference/src/xml.c",
+  "language": "c",
+  "kind": "c-abi",
+  "crate_name": "xml-rs",
+  "exports": [
+    {
+      "name": "xml_find",
+      "file": "reference/src/xml.c",
+      "line": 39,
+      "params": [
+        {
+          "name": "t",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "char"
+        },
+        {
+          "name": "needle",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        },
+        {
+          "name": "buf",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        },
+        {
+          "name": "nest",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "ptr:1",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "const char*",
+      "prototype": "const char *xml_find(char t, const char *needle, const char *buf, int nest)"
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "xml_get",
+      "file": "reference/src/xml.c",
+      "line": 68,
+      "reason": "returns a pointer (`char*`): who frees it must be designed"
+    }
+  ],
+  "end_state": "scaffold"
+}
