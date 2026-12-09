@@ -2,7 +2,9 @@
 //! Unsafe is confined here.
 
 #[cfg(unix)]
-use std::ffi::{c_char, c_int};
+use std::ffi::c_char;
+#[cfg(target_os = "macos")]
+use std::ffi::c_int;
 
 #[cfg(target_os = "macos")]
 // SAFETY: matches the libSystem prototype of _NSGetArgv.
