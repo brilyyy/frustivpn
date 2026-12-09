@@ -86,3 +86,9 @@ Status: accepted (2026-12-09, reviewer, within ADR-011/012)
 Context: bridge sees only exported C functions; the pure logic of several units (userinput.c's uri_escape/uri_unescape/pinentry parsing, later http.c and ipv4.c parsers) is `static`, and the exports around it are I/O, so nothing could be recorded or gated.
 Decision: add `reference/src/shim_<unit>.c` files that `#include "<unit>.c"` and expose non-static wrappers of the pure static helpers. The original .c files stay byte-identical to /Volumes/br/dev/openfortivpn; shims are not in Makefile.am, so the reference binary is unchanged.
 Consequences: the helpers are recorded, diffed and gated like any export; the shim exports appear as obligations and are covered by their unit cases. The I/O wrappers go to fortivpn-core.
+
+## ADR-015: Side-effect-only units are proven by app replay, not unit gates
+Status: accepted (2026-12-09, reviewer)
+Context: rust-anything records only return values for C. log.c's five exports return nothing and print, so a port that does nothing would pass any recording, and bridge refuses them (even with --force).
+Decision: log.c (and any later unit whose exports are only I/O) is written directly in fortivpn-core. Its printed bytes are proven by `app replay`: the 773 CLI cases compare stderr byte for byte, and every user_error path prints through log_error. Pure parts (the level prefix table, the hex-dump line) get nextest unit tests against bytes captured from the C.
+Consequences: there is no unit crate and no unit gate for log.c. Its 6 export obligations will need cases bound by the user before the lift.
