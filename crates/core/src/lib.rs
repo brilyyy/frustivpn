@@ -2,11 +2,19 @@
 //! printing outside `log`, user prompts only through the `Ui` trait, and cancellation through
 //! a handle instead of signals, so a GUI can drive it.
 
-pub mod config; // config.c: Config (= struct vpn_config), load_config, merge_config  [owner: cli worker]
-pub mod http; // http.c: gateway auth requests and responses                           [owner: tunnel worker]
-pub mod io; // io.c: TLS <-> pppd pumps, threads, queues                              [owner: tunnel worker]
-pub mod ipv4; // ipv4.c: routes and DNS                                                [owner: tunnel worker]
-pub mod log; // log.c: levels, syslog, hex dump                                        [owner: cli worker]
-pub mod saml; // http_server.c: local SAML listener                                    [owner: saml worker]
+/// config.c: Config (= struct vpn_config), load_config, merge_config
+pub mod config;
+/// http.c: gateway auth requests and responses
+pub mod http;
+/// io.c: TLS <-> pppd pumps, threads, queues
+pub mod io;
+/// ipv4.c: routes and DNS
+pub mod ipv4;
+/// log.c: levels, syslog, hex dump
+pub mod log;
+/// http_server.c: local SAML listener
+pub mod saml;
+/// tunnel.c + ssl.h: TLS connect/verify, pppd spawn, run_tunnel
 pub mod tunnel;
-pub mod userinput; // userinput.c I/O: password prompt, pinentry; the Ui trait        [owner: cli worker] // tunnel.c + ssl.h: TLS connect/verify, pppd spawn, run_tunnel      [owner: tunnel worker]
+/// userinput.c I/O: password prompt, pinentry; the Ui trait
+pub mod userinput;
