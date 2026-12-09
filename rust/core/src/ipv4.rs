@@ -114,7 +114,11 @@ fn read_route_table() -> Result<Vec<u8>, i32> {
 /// `name`, or `!name` = any other). 0 when found.
 fn ipv4_get_route(route: &mut Route) -> i32 {
     log_debug!("ip route show {}\n", show_owned(route));
-    let table = match read_route_table() {
+    #[cfg(test)]
+    let faked = fake::TABLE.with(|t| t.borrow().clone());
+    #[cfg(not(test))]
+    let faked: Option<Vec<u8>> = None;
+    let table = match faked.map_or_else(read_route_table, Ok) {
         Ok(t) => t,
         Err(code) => {
             route.dest = 0;
@@ -263,6 +267,35 @@ pub fn netstat_details(table: &[u8], query: &Route) -> Vec<String> {
     out
 }
 
+/// Test seam: a routing table to read instead of the system's, and the route changes recorded
+/// as `/sbin/route` command lines instead of being made. Active while `TABLE` is set.
+#[cfg(test)]
+pub(crate) mod fake {
+    use super::*;
+    use std::cell::RefCell;
+
+    thread_local! {
+        pub static TABLE: RefCell<Option<Vec<u8>>> = const { RefCell::new(None) };
+        pub static CALLS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    }
+
+    pub fn record(r: &Route, verb: &str) -> bool {
+        if TABLE.with(|t| t.borrow().is_none()) {
+            return false;
+        }
+        let (args, _) = route_command(r, verb);
+        let argv: Vec<String> = args
+            .iter()
+            .map(|a| String::from_utf8_lossy(a).into_owned())
+            .collect();
+        CALLS.with(|c| {
+            c.borrow_mut()
+                .push(format!("/sbin/route {}", argv.join(" ")))
+        });
+        true
+    }
+}
+
 // -------------------------------------------------------------------- adding and deleting
 
 #[cfg(target_os = "linux")]
@@ -406,6 +439,10 @@ fn route_cmd(r: &Route, verb: &str) -> i32 {
 }
 
 fn ipv4_set_route(r: &Route) -> i32 {
+    #[cfg(test)]
+    if fake::record(r, "add") {
+        return 0;
+    }
     #[cfg(target_os = "linux")]
     {
         log_debug!("ip route add {}\n", show_owned(r));
@@ -418,6 +455,10 @@ fn ipv4_set_route(r: &Route) -> i32 {
 }
 
 fn ipv4_del_route(r: &Route) -> i32 {
+    #[cfg(test)]
+    if fake::record(r, "delete") {
+        return 0;
+    }
     #[cfg(target_os = "linux")]
     {
         log_debug!("ip route del {}\n", show_owned(r));
@@ -1152,5 +1193,194 @@ default            fe80::1%en1        UGcg                  en1\n";
         let mut r = q.clone();
         assert_eq!(ip::get_route_netstat(NETSTAT, &mut r), 0);
         assert_eq!((r.mask, r.iface.as_deref()), (0, Some(&b"en1"[..])));
+    }
+
+    // ------------------------------------------------- route policy over a fake routing table
+
+    const GW: &str = "203.0.113.10";
+
+    /// A table with `default via 192.168.0.1 dev en0`, the LAN, and `extra` lines, in the
+    /// format this platform's `ipv4_get_route` parses.
+    fn table(wrong_route_via_ppp0: bool) -> Vec<u8> {
+        if cfg!(target_os = "linux") {
+            let mut t = String::from(
+                "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n\
+en0\t00000000\t0100A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n\
+en0\t0000A8C0\t00000000\t0001\t0\t0\t100\t00FFFFFF\t0\t0\t0\n",
+            );
+            if wrong_route_via_ppp0 {
+                t += "ppp0\t0A7100CB\t00000000\t0005\t0\t0\t0\tFFFFFFFF\t0\t0\t0\n";
+            }
+            t.into_bytes()
+        } else {
+            let mut t = String::from(
+                "Routing tables\n\nInternet:\n\
+Destination        Gateway            Flags               Netif Expire\n\
+default            192.168.0.1        UGScg                 en0\n\
+192.168.0          link#4             UCS                   en0      !\n",
+            );
+            if wrong_route_via_ppp0 {
+                t += "203.0.113.10       ppp0               UH                   ppp0\n";
+            }
+            t.into_bytes()
+        }
+    }
+
+    fn with_fake(table: Vec<u8>) {
+        fake::TABLE.with(|t| *t.borrow_mut() = Some(table));
+        fake::CALLS.with(|c| c.borrow_mut().clear());
+    }
+
+    fn calls() -> Vec<String> {
+        fake::CALLS.with(|c| std::mem::take(&mut *c.borrow_mut()))
+    }
+
+    fn setup(half: bool) -> (Config, Ipv4Config) {
+        let mut cfg = Config::with_defaults();
+        cfg.gateway_ip = GW.parse().unwrap();
+        cfg.half_internet_routes = i32::from(half);
+        let ip4 = Ipv4Config {
+            ip_addr: s_addr("10.0.0.5"),
+            ..Default::default()
+        };
+        (cfg, ip4)
+    }
+
+    #[test]
+    fn set_then_restore_default_route() {
+        with_fake(table(false));
+        let (cfg, mut ip4) = setup(false);
+        assert_eq!(ipv4_set_tunnel_routes(&cfg, b"ppp0", &mut ip4), 0);
+        assert!(ip4.route_to_vpn_is_added);
+        assert_eq!(
+            calls(),
+            [
+                "/sbin/route -n add -host 203.0.113.10 192.168.0.1",
+                "/sbin/route -n delete -net 0.0.0.0 -netmask 0.0.0.0 192.168.0.1",
+                "/sbin/route -n add -net 0.0.0.0 -netmask 0.0.0.0 -interface ppp0",
+            ]
+        );
+        assert_eq!(ipv4_restore_routes(&cfg, &mut ip4), 0);
+        assert_eq!(
+            calls(),
+            [
+                "/sbin/route -n delete -host 203.0.113.10 192.168.0.1",
+                "/sbin/route -n delete -net 0.0.0.0 -netmask 0.0.0.0 -interface ppp0",
+                "/sbin/route -n add -net 0.0.0.0 -netmask 0.0.0.0 192.168.0.1",
+            ]
+        );
+    }
+
+    #[test]
+    fn set_then_restore_half_internet_routes() {
+        with_fake(table(false));
+        let (cfg, mut ip4) = setup(true);
+        assert_eq!(ipv4_set_tunnel_routes(&cfg, b"ppp0", &mut ip4), 0);
+        assert_eq!(
+            calls(),
+            [
+                "/sbin/route -n add -host 203.0.113.10 192.168.0.1",
+                "/sbin/route -n add -net 0.0.0.0 -netmask 128.0.0.0 -interface ppp0",
+                "/sbin/route -n add -net 128.0.0.0 -netmask 128.0.0.0 -interface ppp0",
+            ]
+        );
+        assert_eq!(ipv4_restore_routes(&cfg, &mut ip4), 0);
+        assert_eq!(
+            calls(),
+            ["/sbin/route -n delete -host 203.0.113.10 192.168.0.1"]
+        );
+    }
+
+    #[test]
+    fn set_then_restore_split_routes() {
+        with_fake(table(false));
+        let (mut cfg, mut ip4) = setup(false);
+        for (d, m, g) in [
+            (
+                &b"10.1.0.0"[..],
+                &b"255.255.0.0"[..],
+                Some(&b"10.0.0.5"[..]),
+            ), // via our own IP
+            (b"10.2.0.0", b"255.255.0.0", Some(b"10.0.0.1")),
+            (GW.as_bytes(), b"255.255.255.255", None), // the gateway itself: skipped
+        ] {
+            assert_eq!(
+                ipv4_add_split_vpn_route(&mut cfg, b"", &mut ip4, d, m, g),
+                0
+            );
+        }
+        assert_eq!(ipv4_set_tunnel_routes(&cfg, b"ppp0", &mut ip4), 0);
+        assert_eq!(
+            calls(),
+            [
+                "/sbin/route -n add -host 203.0.113.10 192.168.0.1",
+                "/sbin/route -n add -net 10.1.0.0 -netmask 255.255.0.0 -interface ppp0",
+                "/sbin/route -n add -net 10.2.0.0 -netmask 255.255.0.0 10.0.0.1",
+            ]
+        );
+        assert_eq!(ipv4_restore_routes(&cfg, &mut ip4), 0);
+        assert_eq!(
+            calls(),
+            ["/sbin/route -n delete -host 203.0.113.10 192.168.0.1"]
+        );
+    }
+
+    #[test]
+    fn protect_fails_without_a_default_route() {
+        let lan_only: Vec<u8> = table(false)
+            .split(|&b| b == b'\n')
+            .filter(|l| !l.starts_with(b"default") && !l.starts_with(b"en0\t00000000"))
+            .flat_map(|l| l.iter().copied().chain(*b"\n"))
+            .collect();
+        with_fake(lan_only);
+        let (cfg, mut ip4) = setup(false);
+        assert_eq!(
+            ipv4_protect_tunnel_route(&cfg, b"ppp0", &mut ip4),
+            ERR_IPV4_NO_SUCH_ROUTE
+        );
+        assert!(!ip4.route_to_vpn_is_added);
+        // without a default route nothing is changed, and restore has nothing to undo
+        assert_eq!(
+            ipv4_set_tunnel_routes(&cfg, b"ppp0", &mut ip4),
+            ERR_IPV4_NO_SUCH_ROUTE
+        );
+        assert_eq!(ipv4_restore_routes(&cfg, &mut ip4), 0);
+        assert!(calls().is_empty());
+    }
+
+    #[test]
+    fn protect_records_the_backup_and_gateway_routes() {
+        with_fake(table(false));
+        let (cfg, mut ip4) = setup(false);
+        assert_eq!(ipv4_protect_tunnel_route(&cfg, b"ppp0", &mut ip4), 0);
+        assert_eq!(ip4.def_rt.gtw, s_addr("192.168.0.1"));
+        assert_eq!(ip4.def_rt.iface.as_deref(), Some(&b"en0"[..]));
+        assert_eq!(ip4.gtw_rt.dest, s_addr(GW));
+        assert_eq!(ip4.gtw_rt.mask, s_addr("255.255.255.255"));
+        assert_eq!(ip4.gtw_rt.flags & RTF_HOST, RTF_HOST);
+        assert_eq!(
+            calls(),
+            ["/sbin/route -n add -host 203.0.113.10 192.168.0.1"]
+        );
+    }
+
+    #[test]
+    fn drop_wrong_route_deletes_a_gateway_route_via_ppp() {
+        with_fake(table(true));
+        let (cfg, mut ip4) = setup(false);
+        assert_eq!(ipv4_drop_wrong_route(&cfg, b"ppp0", &mut ip4), 0);
+        assert_eq!(
+            calls(),
+            ["/sbin/route -n delete -host 203.0.113.10 -interface ppp0"]
+        );
+        assert_eq!(ip4.gtw_rt.iface, None);
+    }
+
+    #[test]
+    fn drop_wrong_route_leaves_a_clean_table_alone() {
+        with_fake(table(false));
+        let (cfg, mut ip4) = setup(false);
+        assert_eq!(ipv4_drop_wrong_route(&cfg, b"ppp0", &mut ip4), 0);
+        assert!(calls().is_empty());
     }
 }

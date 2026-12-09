@@ -1877,4 +1877,27 @@ ipcp-accept-remote logfd 2"
         assert_eq!(r.map_err(|e| e.cancelled), Err(true));
         assert!(took < std::time::Duration::from_secs(1), "took {took:?}");
     }
+
+    /// The loopback interface stands in for ppp: `--pppd-ifname lo` makes it a candidate.
+    #[test]
+    fn ppp_interface_is_up_matches_name_flag_and_address() {
+        let mut c = cfg();
+        c.pppd_ifname = Some(b"lo".to_vec());
+        let t = Tunnel::new(c, Handle::new());
+        lock(&t.net).ipv4.ip_addr = u32::from_ne_bytes([127, 0, 0, 1]);
+        assert!(ppp_interface_is_up(&t));
+        let iface = lock(&t.net).ppp_iface.clone();
+        assert!(iface.starts_with(b"lo"), "{iface:?}");
+
+        // the right interface but another address
+        lock(&t.net).ppp_iface.clear();
+        lock(&t.net).ipv4.ip_addr = u32::from_ne_bytes([10, 255, 255, 254]);
+        assert!(!ppp_interface_is_up(&t));
+        assert!(lock(&t.net).ppp_iface.is_empty());
+
+        // the right address, but no name filter matches loopback ("ppp" only)
+        let t = Tunnel::new(cfg(), Handle::new());
+        lock(&t.net).ipv4.ip_addr = u32::from_ne_bytes([127, 0, 0, 1]);
+        assert!(!ppp_interface_is_up(&t));
+    }
 }
