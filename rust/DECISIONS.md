@@ -92,3 +92,105 @@ Status: accepted (2026-12-09, reviewer)
 Context: rust-anything records only return values for C. log.c's five exports return nothing and print, so a port that does nothing would pass any recording, and bridge refuses them (even with --force).
 Decision: log.c (and any later unit whose exports are only I/O) is written directly in fortivpn-core. Its printed bytes are proven by `app replay`: the 773 CLI cases compare stderr byte for byte, and every user_error path prints through log_error. Pure parts (the level prefix table, the hex-dump line) get nextest unit tests against bytes captured from the C.
 Consequences: there is no unit crate and no unit gate for log.c. Its 6 export obligations will need cases bound by the user before the lift.
+
+## ADR-016: Waive 1 obligation
+Status: accepted (2026-12-09)
+Context: no recorded case exercises 1 obligation: `export:reference/src/config.c#destroy_vpn_config`
+Decision: waived, because memory release, no behaviour; Rust ownership drops the fields
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-017: Waive 1 obligation
+Status: accepted (2026-12-09)
+Context: no recorded case exercises 1 obligation: `export:reference/src/hdlc.c#hdlc_find_frame`
+Decision: waived, because only reached once pppd data flows (root + gateway); covered by nextest io::find_frame
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-018: Waive 1 obligation
+Status: accepted (2026-12-09)
+Context: no recorded case exercises 1 obligation: `export:reference/src/hdlc.c#init_hdlc`
+Decision: waived, because returns nothing; the state is observed through hdlc_encode, which is already gated; covered by hdlc-rs nextest
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-019: Waive 7 obligations
+Status: accepted (2026-12-09)
+Context: no recorded case exercises 7 obligations: `export:reference/src/http.c#auth_get_config`, `export:reference/src/http.c#auth_log_in`, `export:reference/src/http.c#auth_log_out`, `export:reference/src/http.c#auth_request_vpn_allocation`, `export:reference/src/http.c#auth_set_cookie`, `export:reference/src/http.c#http_receive`, `export:reference/src/http.c#http_send`
+Decision: waived, because needs a live gateway; covered by nextest with a scripted mock TLS gateway
+Consequences: `app lift` no longer stops on them, and nothing proves the lifted program reproduces them; delete the entry from the decisions file to make them block again
+
+## ADR-020: Waive 1 obligation
+Status: accepted (2026-12-09)
+Context: no recorded case exercises 1 obligation: `export:reference/src/http_server.c#wait_for_http_request`
+Decision: waived, because opens a socket and waits for a browser; covered by three nextest tests
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-021: Waive 1 obligation
+Status: accepted (2026-12-09)
+Context: no recorded case exercises 1 obligation: `export:reference/src/io.c#get_sig_received`
+Decision: waived, because signal state; Rust uses a Handle, not signals (ADR-009); covered by nextest
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-022: Waive 1 obligation
+Status: accepted (2026-12-09)
+Context: no recorded case exercises 1 obligation: `export:reference/src/io.c#io_loop`
+Decision: waived, because needs root, pppd and a gateway; covered by nextest
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-023: Waive 1 obligation
+Status: accepted (2026-12-09)
+Context: no recorded case exercises 1 obligation: `export:reference/src/ipv4.c#ipv4_add_split_vpn_route`
+Decision: waived, because runs route(8) as root; covered by nextest on the record side
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-024: Waive 1 obligation
+Status: accepted (2026-12-09)
+Context: no recorded case exercises 1 obligation: `export:reference/src/ipv4.c#ipv4_del_nameservers_from_resolv_conf`
+Decision: waived, because writes /etc/resolv.conf as root; covered by nextest on a temp file
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-025: Waive 4 obligations
+Status: accepted (2026-12-09)
+Context: no recorded case exercises 4 obligations: `export:reference/src/ipv4.c#ipv4_drop_wrong_route`, `export:reference/src/ipv4.c#ipv4_protect_tunnel_route`, `export:reference/src/ipv4.c#ipv4_restore_routes`, `export:reference/src/ipv4.c#ipv4_set_tunnel_routes`
+Decision: waived, because changes the host routing table as root; covered by nextest with a fake route runner checking the exact /sbin/route argv
+Consequences: `app lift` no longer stops on them, and nothing proves the lifted program reproduces them; delete the entry from the decisions file to make them block again
+
+## ADR-026: Waive 1 obligation
+Status: accepted (2026-12-09)
+Context: no recorded case exercises 1 obligation: `export:reference/src/log.c#do_log_packet`
+Decision: waived, because only called from the packet path past the root check; covered by nextest log::packet_dump
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-027: Waive 1 obligation
+Status: accepted (2026-12-09)
+Context: no recorded case exercises 1 obligation: `export:reference/src/tunnel.c#ppp_interface_is_up`
+Decision: waived, because needs a running pppd and root; covered by nextest on the loopback interface
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-028: Waive 1 obligation
+Status: accepted (2026-12-09)
+Context: no recorded case exercises 1 obligation: `export:reference/src/xml.c#xml_get`
+Decision: waived, because returns a pointer so it cannot be bridged; reached only through auth_get_config; covered by nextest
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-029: Attest 2 families: command, route
+Status: accepted (2026-12-09)
+Context: the ledger cannot prove these families complete (`command`: unknown, 0 listed, 6 not listed; `route`: unknown, 0 listed, 6 not listed)
+Decision: attested by a person, because the C is a single-command client: one command openfortivpn, no subcommands, no routes (its only listener is the one-shot SAML redirect port)
+Consequences: `app lift` accepts the families as they are listed today; the attestation stops holding as soon as the ledger of any of them changes, and a new one is then needed
+
+## ADR-030: Attest 1 family: env
+Status: accepted (2026-12-09)
+Context: the ledger cannot prove this family complete (`env`: unknown, 0 listed, 6 not listed)
+Decision: attested by a person, because env vars the C reads are the four proxy variables (NOTIFY_SOCKET only through libsystemd); it writes VPN_GATEWAY and VPN_ROUTE_*; reviewed against reference/src
+Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed
+
+## ADR-031: Attest 1 family: error-path
+Status: accepted (2026-12-09)
+Context: the ledger cannot prove this family complete (`error-path`: unknown, 0 listed, 6 not listed)
+Decision: attested by a person, because error paths are the log_error + return sites (about 49 of 136 log_error calls); pre-root ones are recorded by cli cases, the rest need root and a gateway
+Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed
+
+## ADR-032: Attest 2 families: export, flag
+Status: accepted (2026-12-09)
+Context: the ledger cannot prove these families complete (`export`: partial, 58 listed, 5 not listed; `flag`: unknown, 49 listed, 6 not listed)
+Decision: attested by a person, because export: unlisted ones are in config.c (parser cannot read it), decided above; flag: list read by hand from main.c long_options, abbreviations are not separate flags
+Consequences: `app lift` accepts the families as they are listed today; the attestation stops holding as soon as the ledger of any of them changes, and a new one is then needed

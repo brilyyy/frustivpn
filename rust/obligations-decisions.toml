@@ -1,0 +1,137 @@
+[[waive]]
+adr = "ADR-016"
+date = "2026-12-09"
+reason = "memory release, no behaviour; Rust ownership drops the fields"
+items = ["export:reference/src/config.c#destroy_vpn_config"]
+
+[[waive]]
+adr = "ADR-017"
+date = "2026-12-09"
+reason = "only reached once pppd data flows (root + gateway); covered by nextest io::find_frame"
+items = ["export:reference/src/hdlc.c#hdlc_find_frame"]
+
+[[waive]]
+adr = "ADR-018"
+date = "2026-12-09"
+reason = "returns nothing; the state is observed through hdlc_encode, which is already gated; covered by hdlc-rs nextest"
+items = ["export:reference/src/hdlc.c#init_hdlc"]
+
+[[waive]]
+adr = "ADR-019"
+date = "2026-12-09"
+reason = "needs a live gateway; covered by nextest with a scripted mock TLS gateway"
+items = ["export:reference/src/http.c#auth_get_config", "export:reference/src/http.c#auth_log_in", "export:reference/src/http.c#auth_log_out", "export:reference/src/http.c#auth_request_vpn_allocation", "export:reference/src/http.c#auth_set_cookie", "export:reference/src/http.c#http_receive", "export:reference/src/http.c#http_send"]
+
+[[waive]]
+adr = "ADR-020"
+date = "2026-12-09"
+reason = "opens a socket and waits for a browser; covered by three nextest tests"
+items = ["export:reference/src/http_server.c#wait_for_http_request"]
+
+[[waive]]
+adr = "ADR-021"
+date = "2026-12-09"
+reason = "signal state; Rust uses a Handle, not signals (ADR-009); covered by nextest"
+items = ["export:reference/src/io.c#get_sig_received"]
+
+[[waive]]
+adr = "ADR-022"
+date = "2026-12-09"
+reason = "needs root, pppd and a gateway; covered by nextest"
+items = ["export:reference/src/io.c#io_loop"]
+
+[[waive]]
+adr = "ADR-023"
+date = "2026-12-09"
+reason = "runs route(8) as root; covered by nextest on the record side"
+items = ["export:reference/src/ipv4.c#ipv4_add_split_vpn_route"]
+
+[[waive]]
+adr = "ADR-024"
+date = "2026-12-09"
+reason = "writes /etc/resolv.conf as root; covered by nextest on a temp file"
+items = ["export:reference/src/ipv4.c#ipv4_del_nameservers_from_resolv_conf"]
+
+[[waive]]
+adr = "ADR-025"
+date = "2026-12-09"
+reason = "changes the host routing table as root; covered by nextest with a fake route runner checking the exact /sbin/route argv"
+items = ["export:reference/src/ipv4.c#ipv4_drop_wrong_route", "export:reference/src/ipv4.c#ipv4_protect_tunnel_route", "export:reference/src/ipv4.c#ipv4_restore_routes", "export:reference/src/ipv4.c#ipv4_set_tunnel_routes"]
+
+[[waive]]
+adr = "ADR-026"
+date = "2026-12-09"
+reason = "only called from the packet path past the root check; covered by nextest log::packet_dump"
+items = ["export:reference/src/log.c#do_log_packet"]
+
+[[waive]]
+adr = "ADR-027"
+date = "2026-12-09"
+reason = "needs a running pppd and root; covered by nextest on the loopback interface"
+items = ["export:reference/src/tunnel.c#ppp_interface_is_up"]
+
+[[waive]]
+adr = "ADR-028"
+date = "2026-12-09"
+reason = "returns a pointer so it cannot be bridged; reached only through auth_get_config; covered by nextest"
+items = ["export:reference/src/xml.c#xml_get"]
+
+[[attest]]
+adr = "ADR-029"
+date = "2026-12-09"
+family = "command"
+reason = "the C is a single-command client: one command openfortivpn, no subcommands, no routes (its only listener is the one-shot SAML redirect port)"
+state = "unknown"
+obligations = 0
+unlisted = 6
+fingerprint = "f28e1c57f3d61368"
+
+[[attest]]
+adr = "ADR-029"
+date = "2026-12-09"
+family = "route"
+reason = "the C is a single-command client: one command openfortivpn, no subcommands, no routes (its only listener is the one-shot SAML redirect port)"
+state = "unknown"
+obligations = 0
+unlisted = 6
+fingerprint = "f28e1c57f3d61368"
+
+[[attest]]
+adr = "ADR-030"
+date = "2026-12-09"
+family = "env"
+reason = "env vars the C reads are the four proxy variables (NOTIFY_SOCKET only through libsystemd); it writes VPN_GATEWAY and VPN_ROUTE_*; reviewed against reference/src"
+state = "unknown"
+obligations = 0
+unlisted = 6
+fingerprint = "f28e1c57f3d61368"
+
+[[attest]]
+adr = "ADR-031"
+date = "2026-12-09"
+family = "error-path"
+reason = "error paths are the log_error + return sites (about 49 of 136 log_error calls); pre-root ones are recorded by cli cases, the rest need root and a gateway"
+state = "unknown"
+obligations = 0
+unlisted = 6
+fingerprint = "f28e1c57f3d61368"
+
+[[attest]]
+adr = "ADR-032"
+date = "2026-12-09"
+family = "export"
+reason = "export: unlisted ones are in config.c (parser cannot read it), decided above; flag: list read by hand from main.c long_options, abbreviations are not separate flags"
+state = "partial"
+obligations = 58
+unlisted = 5
+fingerprint = "2e4d2e0ceea891d9"
+
+[[attest]]
+adr = "ADR-032"
+date = "2026-12-09"
+family = "flag"
+reason = "export: unlisted ones are in config.c (parser cannot read it), decided above; flag: list read by hand from main.c long_options, abbreviations are not separate flags"
+state = "unknown"
+obligations = 49
+unlisted = 6
+fingerprint = "6f741a489c70e737"

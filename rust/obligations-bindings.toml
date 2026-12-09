@@ -1,0 +1,299 @@
+[[bind]]
+obligation = "flag:reference/src/main.c#--ca-file"
+cases = ["cli:opt-ca-file-0", "cli:opt-ca-file-missing-arg"]
+reason = "the cases pass --ca-file on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--cipher-list"
+cases = ["cli:opt-cipher-list-0", "cli:opt-cipher-list-missing-arg"]
+reason = "the cases pass --cipher-list on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--config"
+cases = ["cli:long-config-eq", "cli:long-config-sep", "cli:long-config-empty"]
+reason = "the cases pass --config on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--cookie"
+cases = ["cli:cookie-empty", "cli:cookie-plain", "cli:cookie-and-user"]
+reason = "the cases pass --cookie on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--cookie-on-stdin"
+cases = ["cli:cookie-on-stdin", "cli:cookie-on-stdin-long", "cli:cookie-on-stdin-empty"]
+reason = "the cases pass --cookie-on-stdin on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--half-internet-routes"
+cases = ["cli:opt-half-internet-routes-0", "cli:opt-half-internet-routes-1", "cli:opt-half-internet-routes-2"]
+reason = "the cases pass --half-internet-routes on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--help"
+cases = ["cli:help-long", "cli:help-with-extra"]
+reason = "the cases pass --help on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--ifname"
+cases = ["cli:ifname-long", "cli:opt-ifname-0", "cli:opt-ifname-1"]
+reason = "the cases pass --ifname on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--insecure-ssl"
+cases = ["cli:flag-insecure-ssl", "cli:flag-insecure-ssl-with-value"]
+reason = "the cases pass --insecure-ssl on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--min-tls"
+cases = ["cli:opt-min-tls-0", "cli:opt-min-tls-1", "cli:opt-min-tls-2"]
+reason = "the cases pass --min-tls on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--no-dns"
+cases = ["cli:flag-no-dns", "cli:flag-no-dns-with-value", "cli:conflict-no-dns-set-dns"]
+reason = "the cases pass --no-dns on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--no-ftm-push"
+cases = ["cli:flag-no-ftm-push", "cli:flag-no-ftm-push-with-value"]
+reason = "the cases pass --no-ftm-push on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--no-routes"
+cases = ["cli:flag-no-routes", "cli:flag-no-routes-with-value", "cli:flag-no-routes-then-set-routes"]
+reason = "the cases pass --no-routes on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--otp"
+cases = ["cli:short-otp-long"]
+reason = "the cases pass --otp on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--otp-delay"
+cases = ["cli:opt-otp-delay-0", "cli:opt-otp-delay-1", "cli:opt-otp-delay-2"]
+reason = "the cases pass --otp-delay on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--otp-prompt"
+cases = ["cli:opt-otp-prompt-0", "cli:otp-prompt-delay", "cli:opt-otp-prompt-missing-arg"]
+reason = "the cases pass --otp-prompt on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--password"
+cases = ["cli:long-username", "cli:example-004-vpn-gateway-8443"]
+reason = "the cases pass --password on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--pem-passphrase"
+cases = ["cli:opt-pem-passphrase-0", "cli:opt-pem-passphrase-1", "cli:opt-pem-passphrase-missing-arg"]
+reason = "the cases pass --pem-passphrase on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--persistent"
+cases = ["cli:opt-persistent-0", "cli:opt-persistent-1", "cli:opt-persistent-2"]
+reason = "the cases pass --persistent on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--pinentry"
+cases = ["cli:opt-pinentry-0", "cli:pinentry-with-password", "cli:opt-pinentry-missing-arg"]
+reason = "the cases pass --pinentry on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--ppp-system"
+cases = ["cli:opt-ppp-system-0", "cli:opt-ppp-system-missing-arg"]
+reason = "the cases pass --ppp-system on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--pppd-accept-remote"
+cases = ["cli:opt-pppd-accept-remote-0", "cli:opt-pppd-accept-remote-1", "cli:opt-pppd-accept-remote-2"]
+reason = "the cases pass --pppd-accept-remote on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--pppd-call"
+cases = ["cli:opt-pppd-call-0", "cli:opt-pppd-call-missing-arg"]
+reason = "the cases pass --pppd-call on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--pppd-ifname"
+cases = ["cli:opt-pppd-ifname-0", "cli:opt-pppd-ifname-missing-arg"]
+reason = "the cases pass --pppd-ifname on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--pppd-ipparam"
+cases = ["cli:opt-pppd-ipparam-0", "cli:opt-pppd-ipparam-missing-arg"]
+reason = "the cases pass --pppd-ipparam on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--pppd-log"
+cases = ["cli:opt-pppd-log-0", "cli:opt-pppd-log-missing-arg"]
+reason = "the cases pass --pppd-log on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--pppd-no-peerdns"
+cases = ["cli:flag-pppd-no-peerdns", "cli:conflict-pppd-no-peerdns-first", "cli:flag-pppd-no-peerdns-with-value"]
+reason = "the cases pass --pppd-no-peerdns on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--pppd-plugin"
+cases = ["cli:opt-pppd-plugin-0", "cli:opt-pppd-plugin-missing-arg"]
+reason = "the cases pass --pppd-plugin on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--pppd-use-peerdns"
+cases = ["cli:opt-pppd-use-peerdns-0", "cli:opt-pppd-use-peerdns-1", "cli:opt-pppd-use-peerdns-2"]
+reason = "the cases pass --pppd-use-peerdns on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--realm"
+cases = ["cli:opt-realm-0", "cli:opt-realm-1", "cli:merge-cli-realm"]
+reason = "the cases pass --realm on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--saml-login"
+cases = ["cli:saml-port", "cli:saml-default", "cli:saml-port-abc"]
+reason = "the cases pass --saml-login on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--seclevel-1"
+cases = ["cli:flag-seclevel-1", "cli:flag-seclevel-1-with-value"]
+reason = "the cases pass --seclevel-1 on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--set-dns"
+cases = ["cli:opt-set-dns-0", "cli:opt-set-dns-1", "cli:opt-set-dns-2"]
+reason = "the cases pass --set-dns on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--set-routes"
+cases = ["cli:opt-set-routes-0", "cli:opt-set-routes-1", "cli:opt-set-routes-2"]
+reason = "the cases pass --set-routes on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--sni"
+cases = ["cli:sni", "cli:opt-sni-0", "cli:opt-sni-1"]
+reason = "the cases pass --sni on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--trusted-cert"
+cases = ["cli:opt-trusted-cert-0", "cli:opt-trusted-cert-1", "cli:opt-trusted-cert-2"]
+reason = "the cases pass --trusted-cert on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--use-resolvconf"
+cases = ["cli:opt-use-resolvconf-0", "cli:opt-use-resolvconf-1", "cli:opt-use-resolvconf-2"]
+reason = "the cases pass --use-resolvconf on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--use-syslog"
+cases = ["cli:flag-use-syslog", "cli:flag-use-syslog-with-value"]
+reason = "the cases pass --use-syslog on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--user-cert"
+cases = ["cli:opt-user-cert-0", "cli:user-cert-no-user", "cli:opt-user-cert-pkcs11"]
+reason = "the cases pass --user-cert on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--user-key"
+cases = ["cli:opt-user-key-0", "cli:opt-user-key-missing-arg", "cli:example-004-vpn-gateway-8443"]
+reason = "the cases pass --user-key on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--username"
+cases = ["cli:long-username", "cli:example-001-vpn-gateway-8443", "cli:example-002-vpn-gateway-8443"]
+reason = "the cases pass --username on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#--version"
+cases = ["cli:version", "cli:version-then-help", "cli:flag-version-with-value"]
+reason = "the cases pass --version on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#-c"
+cases = ["cli:cfg-everything", "cli:cfg-crlf", "cli:short-c-missing-arg"]
+reason = "the cases pass -c on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#-h"
+cases = ["cli:help-short"]
+reason = "the cases pass -h on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#-o"
+cases = ["cli:short-o-otp", "cli:short-o-otp-v", "cli:otp-prompt-delay"]
+reason = "the cases pass -o on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#-p"
+cases = ["cli:short-o-otp", "cli:short-bundled", "cli:short-p-missing-arg"]
+reason = "the cases pass -p on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#-q"
+cases = ["cli:short-q", "cli:short-qq", "cli:short-qqq"]
+reason = "the cases pass -q on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#-u"
+cases = ["cli:short-u-attached", "cli:short-o-otp", "cli:short-u-missing-arg"]
+reason = "the cases pass -u on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "flag:reference/src/main.c#-v"
+cases = ["cli:short-v", "cli:short-vv", "cli:short-v-q"]
+reason = "the cases pass -v on argv; the recorded stdout and status pin how the C parses and merges it"
+
+[[bind]]
+obligation = "export:reference/src/config.c#add_trusted_cert"
+cases = ["cli:opt-trusted-cert-0", "cli:opt-trusted-cert-1"]
+reason = "--trusted-cert is parsed into add_trusted_cert before the root check; the cases pin exit status and no parse error (digest not echoed)"
+
+[[bind]]
+obligation = "export:reference/src/config.c#load_config"
+cases = ["cli:cfg-everything", "cli:cfg-crlf"]
+reason = "-c c.conf runs load_config; stdout records 'Loaded configuration file'"
+
+[[bind]]
+obligation = "export:reference/src/config.c#merge_config"
+cases = ["cli:merge-cli-realm", "cli:merge-cookie-vs-config-user", "cli:merge-cli-set-routes"]
+reason = "each case sets a value on the CLI and in the config file; stdout records which one wins after merge_config"
+
+[[bind]]
+obligation = "export:reference/src/log.c#decrease_verbosity"
+cases = ["cli:short-q", "cli:short-qq", "cli:short-v-q"]
+reason = "-q lowers the verbosity; the log lines in stdout show the level"
+
+[[bind]]
+obligation = "export:reference/src/log.c#do_log"
+cases = ["cli:short-vv"]
+reason = "the stdout lines of the case are do_log output at -vv"
+
+[[bind]]
+obligation = "export:reference/src/log.c#increase_verbosity"
+cases = ["cli:short-v", "cli:short-vv", "cli:short-vvvv"]
+reason = "-v raises the verbosity; the log lines in stdout show the level"
+
+[[bind]]
+obligation = "export:reference/src/log.c#init_logging"
+cases = ["cli:short-v"]
+reason = "init_logging runs first in main; the default WARN lines and level in stdout depend on it"
+
+[[bind]]
+obligation = "export:reference/src/log.c#set_syslog"
+cases = ["cli:flag-use-syslog"]
+reason = "--use-syslog reaches set_syslog(cfg.use_syslog) at main.c:168, before the root check"
+
+[[bind]]
+obligation = "export:reference/src/userinput.c#read_from_stdin"
+cases = ["cli:cookie-on-stdin", "cli:cookie-on-stdin-empty", "cli:cookie-on-stdin-long"]
+reason = "--cookie-on-stdin reads the cookie via read_from_stdin from the case's .in file, including empty and long input"
+
+[[bind]]
+obligation = "export:reference/src/userinput.c#read_password"
+cases = ["cli:example-001-vpn-gateway-8443", "cli:example-002-vpn-gateway-8443"]
+reason = "no password given, so main prompts; stdout records 'VPN account password:'"
+
+[[bind]]
+obligation = "export:reference/src/http.c#url_encode"
+cases = ["unit:rust/http-rs:1", "unit:rust/http-rs:7"]
+reason = "recorded http-rs cases for shim_url_encode ('Hello World' -> %20, 'straße' -> UTF-8 percent bytes) exercise url_encode"
