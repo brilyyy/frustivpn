@@ -1,0 +1,22 @@
+# Changelog
+
+## [0.2.0] - 2026-12-09
+
+### Added
+- Pretty terminal output: coloured `✓` `!` `✗` symbols instead of `INFO:`/`WARN:`/`ERROR:`, and a spinner that shows the connection stage. pppd's log and the per-route output from `/sbin/route` are hidden; `-v` brings back the full output. Piped output is unchanged.
+- Boxed prompts for the VPN password, OTP and PEM pass phrase. Input is masked as `*`; Backspace, Ctrl-U and Enter work, and Ctrl-C aborts with the terminal restored.
+- `FRUSTIVPN_SYSCONFDIR` in debug builds, so the recorded CLI cases never read the developer's real config.
+
+### Changed
+- **Breaking:** the command line is parsed by clap. `--help` and error messages differ, and `--version` prints `frustivpn <version>`. Options and exit codes are the same.
+- `-v` and `-q` net out (`-qqq -vvvv` is +1). `--no-dns`/`--set-dns`, `--no-routes`/`--set-routes` and `--pppd-no-peerdns`/`--pppd-use-peerdns` are last-wins.
+- **Breaking:** the default config file is `/usr/local/etc/frustivpn/config.toml`. The legacy `config` is used only when it is the only file.
+- Smaller release binary (1.40 MB to 778 KB): opt-level `z`, fat LTO, one codegen unit, stripped. `panic = "abort"`, so a panic ends the process instead of unwinding.
+
+## [0.1.1]
+
+- `--version` and the `-v` startup log report the crate version instead of the upstream openfortivpn version.
+- TOML configuration files.
+
+[0.2.0]: https://github.com/brilyyy/frustivpn/compare/30ff951...v0.2.0
+[0.1.1]: https://github.com/brilyyy/frustivpn/commit/30ff951
