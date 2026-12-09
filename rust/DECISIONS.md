@@ -80,3 +80,9 @@ Status: accepted (2026-12-09)
 Context: The C supports OpenSSL 1.1 and 3 and uses ENGINE (libp11) for `pkcs11:` certificates. ENGINE is deprecated in OpenSSL 3, whose replacement is OSSL_STORE (provider-based).
 Decision (proposed): Require OpenSSL >= 3. Drop the OpenSSL 1.1 ENGINE pkcs11 path; load `pkcs11:` URIs through OSSL_STORE via `openssl-sys` FFI. This would amend ADR-005.
 Consequences: Smaller unsafe surface and no `#[allow(deprecated)]`; OpenSSL 1.1 systems and engine-only smartcard setups are no longer supported.
+
+## ADR-014: Test shims for static C helpers
+Status: accepted (2026-12-09, reviewer, within ADR-011/012)
+Context: bridge sees only exported C functions; the pure logic of several units (userinput.c's uri_escape/uri_unescape/pinentry parsing, later http.c and ipv4.c parsers) is `static`, and the exports around it are I/O, so nothing could be recorded or gated.
+Decision: add `reference/src/shim_<unit>.c` files that `#include "<unit>.c"` and expose non-static wrappers of the pure static helpers. The original .c files stay byte-identical to /Volumes/br/dev/openfortivpn; shims are not in Makefile.am, so the reference binary is unchanged.
+Consequences: the helpers are recorded, diffed and gated like any export; the shim exports appear as obligations and are covered by their unit cases. The I/O wrappers go to fortivpn-core.
