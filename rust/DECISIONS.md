@@ -76,7 +76,7 @@ Decision: `/Volumes/br/dev/openfrusticlient` is the repo root. The C original is
 Consequences: Supersedes the symlink and "reached by path" parts of ADR-009 and ADR-011 (ADR-011's rule of not editing the C still applies, now to `reference/`). Recordings run `reference/openfortivpn` from the repo root; `rust/obligations-source.toml` points at `reference/src/main.c`.
 
 ## ADR-013: OpenSSL >= 3 only; drop the ENGINE pkcs11 path
-Status: proposed (not yet decided by the user)
+Status: accepted (2026-12-09)
 Context: The C supports OpenSSL 1.1 and 3 and uses ENGINE (libp11) for `pkcs11:` certificates. ENGINE is deprecated in OpenSSL 3, whose replacement is OSSL_STORE (provider-based).
 Decision (proposed): Require OpenSSL >= 3. Drop the OpenSSL 1.1 ENGINE pkcs11 path; load `pkcs11:` URIs through OSSL_STORE via `openssl-sys` FFI. This would amend ADR-005.
 Consequences: Smaller unsafe surface and no `#[allow(deprecated)]`; OpenSSL 1.1 systems and engine-only smartcard setups are no longer supported.
