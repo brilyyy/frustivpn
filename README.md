@@ -94,5 +94,9 @@ cargo nextest run --workspace      # or: cargo test --workspace
 [trycmd](https://docs.rs/trycmd). When a change is meant to alter output, re-record them with
 `TRYCMD=overwrite cargo test -p frustivpn --test app_cases` and review the diff.
 
-Don't run `cargo fmt` on the whole workspace: it reorders the `pub mod` lines in
-`crates/core/src/lib.rs`.
+Before sending a change, run `just check` (`cargo fmt --check` and `cargo clippy -D warnings`).
+`cargo fmt` is safe on the whole workspace.
+
+Every `unsafe` block needs a specific `// SAFETY:` comment and every `#[allow]` a `reason`.
+`deny.toml` holds the `cargo deny` supply-chain rules (`just audit`). Version bumps also change
+the `frustivpn <version>` line in the recorded CLI cases.
