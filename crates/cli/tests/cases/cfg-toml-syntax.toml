@@ -1,0 +1,5 @@
+bin.name = "frustivpn"
+args = ["-c", "c.toml", "-vvvv"]
+status.code = 234
+fs.sandbox = true
+fs.base = "cfg-toml-syntax.in"

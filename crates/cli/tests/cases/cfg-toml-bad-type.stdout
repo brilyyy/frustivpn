@@ -1,0 +1,13 @@
+DEBUG:  ATTENTION: the output contains sensitive information such as the THE CLEAR TEXT PASSWORD.
+DEBUG:  frustivpn 1.24.2
+DEBUG:  revision unavailable
+WARN:   Bad line in configuration file: "port" has an unsupported type.
+WARN:   Bad line in configuration file: "realm" has an unsupported type.
+DEBUG:  Loaded configuration file "c.toml".
+DEBUG:  Loaded password from configuration file "c.toml"
+DEBUG:  Configuration host = "gw.example.com"
+DEBUG:  Configuration realm = ""
+DEBUG:  Configuration port = "443"
+DEBUG:  Configuration username = "u"
+DEBUG:  Configuration password = "p"
+ERROR:  This process was not spawned with root privileges, which are required.

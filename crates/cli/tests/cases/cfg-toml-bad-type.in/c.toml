@@ -1,0 +1,5 @@
+host = "gw.example.com"
+port = 1.5
+realm = { a = 1 }
+username = "u"
+password = "p"

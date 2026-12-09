@@ -1,0 +1,6 @@
+host = "gw.example.com"
+port = 8443
+username = "u"
+password = "p"
+set-dns = false
+trusted-cert = ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]

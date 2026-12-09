@@ -1,0 +1,10 @@
+DEBUG:  ATTENTION: the output contains sensitive information such as the THE CLEAR TEXT PASSWORD.
+DEBUG:  frustivpn 1.24.2
+DEBUG:  revision unavailable
+ERROR:  Bad TOML in configuration file: TOML parse error at line 1, column 8
+  |
+1 | host = = 1
+  |        ^
+extra `=`, expected nothing
+WARN:   Could not load configuration file "c.toml" (Invalid argument).
+ERROR:  Specify a valid host:port couple.

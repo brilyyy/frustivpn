@@ -178,7 +178,13 @@ pub fn run(args: Vec<Vec<u8>>) -> ExitCode {
 /// Everything in main.c up to the root check (which is the last step, and returns on failure).
 fn parse_and_prepare(args: &[String]) -> Result<Config, End> {
     let mut ret = 1;
-    let mut config_file = format!("{SYSCONFDIR}/frustivpn/config").into_bytes();
+    let toml_default = format!("{SYSCONFDIR}/frustivpn/config.toml");
+    let mut config_file = if std::path::Path::new(&toml_default).exists() {
+        toml_default
+    } else {
+        format!("{SYSCONFDIR}/frustivpn/config")
+    }
+    .into_bytes();
     let mut cfg = Config::with_defaults();
     let mut cli_cfg = Config::default();
     let long = long_options();

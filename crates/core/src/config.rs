@@ -300,8 +300,16 @@ fn strip(s: &[u8]) -> &[u8] {
 
 /// `load_config`: reads `filename` into `cfg`. `Err` is the errno (C returns `-errno`).
 /// A bad key ends the load early and still returns `Ok`, as in the C.
+///
+/// A file named `*.toml` is parsed as TOML instead: same kebab-case keys, each top-level
+/// entry goes through the same validation as a legacy `key = value` line. Strings, booleans
+/// (`true` -> 1) and integers are passed as text; an array is applied once per element
+/// (`trusted-cert = ["aa", "bb"]`). Anything else is warned about and skipped.
 pub fn load_config(cfg: &mut Config, filename: &[u8]) -> Result<(), i32> {
     use std::os::unix::ffi::OsStrExt;
+    if filename.ends_with(b".toml") {
+        return load_toml(cfg, filename);
+    }
     let file = std::fs::File::open(std::ffi::OsStr::from_bytes(filename))
         .map_err(|e| e.raw_os_error().unwrap_or(libc::EIO))?;
     let mut reader = std::io::BufReader::new(file);
@@ -331,6 +339,49 @@ pub fn load_config(cfg: &mut Config, filename: &[u8]) -> Result<(), i32> {
             return Ok(());
         }
     }
+}
+
+fn load_toml(cfg: &mut Config, filename: &[u8]) -> Result<(), i32> {
+    use std::os::unix::ffi::OsStrExt;
+    let bytes = std::fs::read(std::ffi::OsStr::from_bytes(filename))
+        .map_err(|e| e.raw_os_error().unwrap_or(libc::EIO))?;
+    let table = match std::str::from_utf8(&bytes)
+        .map_err(|e| e.to_string())
+        .and_then(|t| t.parse::<toml::Table>().map_err(|e| e.to_string()))
+    {
+        Ok(t) => t,
+        Err(e) => {
+            log_error!("Bad TOML in configuration file: {}\n", e.trim_end());
+            return Err(libc::EINVAL);
+        }
+    };
+    fn scalar(v: &toml::Value) -> Option<Vec<u8>> {
+        match v {
+            toml::Value::String(s) => Some(s.as_bytes().to_vec()),
+            toml::Value::Boolean(b) => Some(vec![if *b { b'1' } else { b'0' }]),
+            toml::Value::Integer(i) => Some(i.to_string().into_bytes()),
+            _ => None,
+        }
+    }
+    for (key, v) in &table {
+        let vals: Vec<Option<Vec<u8>>> = match v {
+            toml::Value::Array(a) => a.iter().map(scalar).collect(),
+            _ => vec![scalar(v)],
+        };
+        for val in vals {
+            let Some(val) = val else {
+                log_warn!(
+                    "Bad line in configuration file: \"{}\" has an unsupported type.\n",
+                    key
+                );
+                continue;
+            };
+            if !apply(cfg, key.as_bytes(), &val) {
+                return Ok(());
+            }
+        }
+    }
+    Ok(())
 }
 
 /// One `key = value` line. `false` means the C did `goto err_free` (stop reading).
@@ -486,6 +537,44 @@ impl crate::saml::SamlConfig for Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn toml_cfg(text: &str) -> (Result<(), i32>, Config) {
+        let p = std::env::temp_dir().join(format!(
+            "ofc-{}-{:?}.toml",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        std::fs::write(&p, text).unwrap();
+        let mut cfg = Config::with_defaults();
+        let r = load_config(&mut cfg, p.to_str().unwrap().as_bytes());
+        std::fs::remove_file(&p).ok();
+        (r, cfg)
+    }
+
+    #[test]
+    fn toml_values() {
+        let (r, c) = toml_cfg(
+            "host = \"gw.example.com\"\nport = 8443\nset-dns = false\ntrusted-cert = [\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"]\n",
+        );
+        assert_eq!(r, Ok(()));
+        assert_eq!(c.gateway_host, b"gw.example.com");
+        assert_eq!((c.gateway_port, c.set_dns), (8443, 0));
+        assert_eq!(
+            c.cert_whitelist,
+            vec![
+                b"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".to_vec(),
+                b"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".to_vec()
+            ]
+        );
+    }
+
+    #[test]
+    fn toml_bad_type_skipped_and_syntax_error() {
+        let (r, c) = toml_cfg("port = 1.5\nhost = \"h\"\nusername = { a = 1 }\n");
+        assert_eq!(r, Ok(()));
+        assert_eq!(c.gateway_host, b"h");
+        assert_eq!(toml_cfg("host = = 1\n").0, Err(libc::EINVAL));
+    }
 
     #[test]
     fn strtol_like_c() {

@@ -11,6 +11,7 @@ publish = false
 [workspace.dependencies]
 openssl = "0.10"
 libc = "0.2"
+toml = "1"
 frustivpn-core = { path = "crates/core" }
 frustivpn-config = { path = "crates/config" }
 frustivpn-hdlc = { path = "crates/hdlc" }
