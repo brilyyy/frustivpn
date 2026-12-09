@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.png" alt="frustivpn" width="200"></p>
+
 # frustivpn
 
 A Fortinet SSL VPN client written in Rust. It is a port of
@@ -20,10 +22,11 @@ and DNS while the tunnel is up.
 ## Install
 
 ```sh
-git clone https://github.com/brilyyy/frustivpn.git
-cd frustivpn
-./install.sh
+curl -fsSL https://raw.githubusercontent.com/brilyyy/frustivpn/main/install.sh | sh
 ```
+
+Or from a checkout: `git clone https://github.com/brilyyy/frustivpn.git && cd frustivpn && ./install.sh`.
+Set `FRUSTIVPN_REF=v0.2.1` to install a tag instead of `main`.
 
 This builds a release binary and installs it to `/usr/local/bin/frustivpn`. It uses `sudo` only
 when that directory isn't writable. It also writes `/usr/local/etc/frustivpn/config.toml.example`
