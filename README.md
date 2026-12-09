@@ -90,6 +90,8 @@ Every `unsafe` block needs a specific `// SAFETY:` comment and every `#[allow]` 
 `deny.toml` holds the `cargo deny` supply-chain rules (`just audit`). Version bumps also change
 the `frustivpn <version>` line in the recorded CLI cases.
 
+CI (`.github/workflows/ci.yml`) runs fmt, clippy, tests and `cargo deny` on Linux and macOS. Pushing a tag `vX.Y.Z` that matches `Cargo.toml` runs `release.yml`: it builds macOS (arm64) and Linux (x86_64) archives with the three binaries and publishes them, with checksums and the CHANGELOG section, as a GitHub release.
+
 ## Tray app and daemon
 
 `frustivpnd` runs as root (launchd on macOS, systemd on Linux; `./install.sh --with-tray` builds and sets up the daemon and the tray; a plain `./install.sh` installs the CLI only) and owns the
