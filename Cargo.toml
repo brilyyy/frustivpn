@@ -1,0 +1,31 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+
+[workspace.dependencies]
+openssl = "0.10"
+libc = "0.2"
+openfrustivpn-core = { path = "crates/core" }
+openfrustivpn-config = { path = "crates/config" }
+openfrustivpn-hdlc = { path = "crates/hdlc" }
+openfrustivpn-http = { path = "crates/http" }
+openfrustivpn-ipv4 = { path = "crates/ipv4" }
+openfrustivpn-saml = { path = "crates/saml" }
+openfrustivpn-userinput = { path = "crates/userinput" }
+openfrustivpn-xml = { path = "crates/xml" }
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[workspace.lints.rust]
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"
+
+[profile.release]
+lto = true
