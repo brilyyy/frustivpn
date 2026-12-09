@@ -10,3 +10,4 @@ openssl = { workspace = true }
 libc = { workspace = true }
 hdlc-rs = { path = "../hdlc-rs" }
 config-rs = { path = "../config-rs" }
+saml-rs = { path = "../saml-rs" }
