@@ -5,6 +5,10 @@ use std::ffi::CString;
 use std::fmt;
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering::Relaxed};
+use std::sync::Mutex;
+
+use owo_colors::OwoColorize;
+use spinners::{Spinner, Spinners, Stream};
 
 pub const OFV_LOG_MUTE: i32 = 0;
 pub const OFV_LOG_ERROR: i32 = 1;
@@ -18,19 +22,59 @@ static LOGLEVEL: AtomicI32 = AtomicI32::new(OFV_LOG_INFO);
 static DO_SYSLOG: AtomicBool = AtomicBool::new(false);
 static IS_A_TTY: AtomicBool = AtomicBool::new(false);
 
-/// (prefix, colour, syslog priority), indexed by verbosity.
-const PARAMS: [(&str, &str, i32); 7] = [
-    ("        ", "", libc::LOG_ERR),
-    ("ERROR:  ", "\x1b[0;31m", libc::LOG_ERR),
-    ("WARN:   ", "\x1b[0;33m", libc::LOG_WARNING),
-    ("INFO:   ", "", libc::LOG_INFO),
-    ("DEBUG:  ", "\x1b[0;90m", libc::LOG_DEBUG),
-    ("DEBUG:  ", "\x1b[0;90m", libc::LOG_DEBUG),
-    ("DEBUG:  ", "\x1b[0;90m", libc::LOG_DEBUG),
+/// (prefix, syslog priority), indexed by verbosity.
+const PARAMS: [(&str, i32); 7] = [
+    ("        ", libc::LOG_ERR),
+    ("ERROR:  ", libc::LOG_ERR),
+    ("WARN:   ", libc::LOG_WARNING),
+    ("INFO:   ", libc::LOG_INFO),
+    ("DEBUG:  ", libc::LOG_DEBUG),
+    ("DEBUG:  ", libc::LOG_DEBUG),
+    ("DEBUG:  ", libc::LOG_DEBUG),
 ];
+
+/// Quiet terminal output (symbols, spinner, no pppd/route noise): a tty below debug verbosity.
+pub fn is_pretty() -> bool {
+    IS_A_TTY.load(Relaxed) && !DO_SYSLOG.load(Relaxed) && loglevel() < OFV_LOG_DEBUG
+}
+
+type Spin = Option<(Spinner, String)>;
+static SPIN: Mutex<Spin> = Mutex::new(None);
+const CLEAR: &[u8] = b"\r\x1b[2K";
+
+fn spin_start(msg: &str) -> Spin {
+    let sp = Spinner::with_stream(Spinners::Dots, format!("{msg}..."), Stream::Stdout);
+    Some((sp, msg.to_owned()))
+}
+
+/// Stops the running spinner (the crate leaves its last frame) and wipes its line.
+fn spin_stop(s: &mut Spin) -> Option<String> {
+    let (mut sp, msg) = s.take()?;
+    sp.stop();
+    let mut out = std::io::stdout().lock();
+    let _ = out.write_all(CLEAR);
+    let _ = out.flush();
+    Some(msg)
+}
+
+/// Shows `msg` with a spinner on the last terminal line (`None` removes it). Log lines and
+/// prompts clear it first. Does nothing unless [`is_pretty`].
+pub fn spinner_set(msg: Option<&str>) {
+    if !is_pretty() {
+        return;
+    }
+    let mut s = SPIN.lock().unwrap_or_else(|e| e.into_inner());
+    spin_stop(&mut s);
+    if let Some(m) = msg {
+        *s = spin_start(m);
+    }
+}
 
 pub fn init_logging() {
     LOGLEVEL.store(OFV_LOG_INFO, Relaxed);
+    if std::env::var_os("NO_COLOR").is_some() {
+        owo_colors::set_override(false);
+    }
     // SAFETY: isatty only inspects the descriptor.
     IS_A_TTY.store(unsafe { libc::isatty(libc::STDOUT_FILENO) } == 1, Relaxed);
 }
@@ -125,20 +169,38 @@ pub fn do_log(verbosity: i32, args: fmt::Arguments) {
     } else {
         OFV_LOG_MUTE
     };
-    let (prefix, color, prio) = PARAMS[verbosity as usize];
+    let (prefix, prio) = PARAMS[verbosity as usize];
     if DO_SYSLOG.load(Relaxed) {
         syslog(prio, &decode(&fmt::format(args)));
         return;
     }
     let tty = IS_A_TTY.load(Relaxed);
-    let mut out = std::io::stdout().lock();
-    // A closed stdout is ignored, as printf ignores it in C.
-    let _ = write!(out, "{}{prefix}", if tty { color } else { "" });
-    let _ = out.write_all(&decode(&fmt::format(args)));
-    if tty {
-        let _ = out.write_all(b"\x1b[0;0m");
+    if !tty {
+        let mut out = std::io::stdout().lock();
+        // A closed stdout is ignored, as printf ignores it in C.
+        let _ = write!(out, "{prefix}");
+        let _ = out.write_all(&decode(&fmt::format(args)));
+        let _ = out.flush();
+        return;
     }
-    let _ = out.flush();
+    // The spinner owns the last line: stop it, print, start it again.
+    let mut s = SPIN.lock().unwrap_or_else(|e| e.into_inner());
+    let resume = spin_stop(&mut s);
+    {
+        let mut out = std::io::stdout().lock();
+        let msg = decode(&fmt::format(args));
+        let msg = String::from_utf8_lossy(&msg);
+        let _ = match verbosity {
+            OFV_LOG_ERROR => write!(out, "{} {}", "✗".red(), msg.red()),
+            OFV_LOG_WARN => write!(out, "{} {}", "!".yellow(), msg.yellow()),
+            OFV_LOG_INFO => write!(out, "{} {msg}", "✓".green()),
+            _ => write!(out, "{}", format_args!("{prefix}{msg}").bright_black()),
+        };
+        let _ = out.flush();
+    }
+    if let Some(m) = resume {
+        *s = spin_start(&m);
+    }
 }
 
 /// `printf("%s")` to stdout: no level prefix, no syslog (debug_bad_packet's raw line).

@@ -426,9 +426,12 @@ fn route_cmd(r: &Route, verb: &str) -> i32 {
     let (args, cmd) = route_command(r, verb);
     log_debug!("{}\n", cmd);
     // system(): the exit status is ignored, only a failure to run counts.
-    match std::process::Command::new("/sbin/route")
-        .args(args.iter().map(|a| std::ffi::OsStr::from_bytes(a)))
-        .status()
+    let mut c = std::process::Command::new("/sbin/route");
+    c.args(args.iter().map(|a| std::ffi::OsStr::from_bytes(a)));
+    if crate::log::is_pretty() {
+        c.stdout(std::process::Stdio::null());
+    }
+    match c.status()
     {
         Ok(_) => 0,
         Err(e) => {

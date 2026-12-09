@@ -43,6 +43,14 @@ impl Ui for TerminalUi {
 }
 
 fn terminal_read_password(prompt: &[u8], len: usize) -> Vec<u8> {
+    crate::log::spinner_set(None);
+    // SAFETY: isatty only inspects the descriptor.
+    if crate::log::is_pretty()
+        && unsafe { libc::isatty(libc::STDIN_FILENO) } == 1
+        && let Some(pass) = boxed_read_password(prompt, len)
+    {
+        return pass;
+    }
     let mut out = std::io::stdout().lock();
     let _ = out.write_all(prompt);
     let _ = out.flush();
@@ -76,6 +84,120 @@ fn terminal_read_password(prompt: &[u8], len: usize) -> Vec<u8> {
     }
     let _ = writeln!(out);
     pass
+}
+
+/// Inner width of the input box, in columns.
+const BOX_W: usize = 36;
+
+/// A boxed field on a terminal: every character shows as `*`, Backspace/Ctrl-U edit, Enter
+/// accepts. `None` when the terminal cannot be switched to raw mode (the plain prompt is used).
+fn boxed_read_password(prompt: &[u8], len: usize) -> Option<Vec<u8>> {
+    use owo_colors::OwoColorize;
+    // SAFETY: termios is plain data; tcgetattr fills it and both calls only use fd 0.
+    let oldt = unsafe {
+        let mut t: libc::termios = std::mem::zeroed();
+        (libc::tcgetattr(libc::STDIN_FILENO, &mut t) == 0).then_some(t)
+    }?;
+    let mut raw = oldt;
+    // ISIG is off so that Ctrl-C arrives as a byte and the terminal is restored before dying.
+    raw.c_lflag &= !(libc::ICANON | libc::ECHO | libc::ISIG);
+    raw.c_cc[libc::VMIN] = 1;
+    raw.c_cc[libc::VTIME] = 0;
+    // SAFETY: `raw` is a valid termios.
+    if unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSANOW, &raw) } != 0 {
+        return None;
+    }
+
+    let title = String::from_utf8_lossy(prompt);
+    let title: String = title
+        .trim_end_matches(|c: char| c == ':' || c.is_whitespace())
+        .chars()
+        .take(BOX_W - 4)
+        .collect();
+    let dashes = BOX_W - title.chars().count() - 3;
+    let mut out = std::io::stdout().lock();
+    let _ = writeln!(
+        out,
+        "{}{}{}{}",
+        "╭─ ".cyan(),
+        title.bold(),
+        format_args!(" {}", "─".repeat(dashes)).cyan(),
+        "╮".cyan()
+    );
+    // The box is drawn once, then the cursor goes back up into its middle line.
+    let _ = write!(out, "\n{}\n\x1b[2A", format_args!("╰{}╯", "─".repeat(BOX_W)).cyan());
+    let draw = |out: &mut std::io::StdoutLock, stars: usize| {
+        let shown = stars.min(BOX_W - 2);
+        let _ = write!(
+            out,
+            "\r\x1b[2K{} {}{} {}\r\x1b[{}C",
+            "│".cyan(),
+            "*".repeat(shown),
+            " ".repeat(BOX_W - 2 - shown),
+            "│".cyan(),
+            2 + shown
+        );
+        let _ = out.flush();
+    };
+
+    let mut pass: Vec<u8> = Vec::new();
+    let mut stars = 0usize;
+    draw(&mut out, stars);
+    let stdin = std::io::stdin();
+    let mut stdin = stdin.lock();
+    let mut next = || {
+        let mut c = [0u8; 1];
+        matches!(stdin.read(&mut c), Ok(1)).then_some(c[0])
+    };
+    let is_cont = |b: u8| (0x80..0xC0).contains(&b);
+    let mut interrupted = false;
+    while let Some(c) = next() {
+        match c {
+            b'\n' | b'\r' | 0x04 => break,
+            0x03 => {
+                interrupted = true;
+                break;
+            }
+            0x7f | 0x08 => {
+                while let Some(b) = pass.pop() {
+                    if !is_cont(b) {
+                        stars -= 1;
+                        break;
+                    }
+                }
+            }
+            0x15 => {
+                pass.clear();
+                stars = 0;
+            }
+            0x1b => {
+                // Swallow an arrow-key or similar escape sequence.
+                if matches!(next(), Some(b'[' | b'O')) {
+                    while next().is_some_and(|b| !(0x40..=0x7e).contains(&b)) {}
+                }
+            }
+            c if c >= b' ' && pass.len() < len => {
+                if !is_cont(c) {
+                    stars += 1;
+                }
+                pass.push(c);
+            }
+            _ => {}
+        }
+        draw(&mut out, stars);
+    }
+    // SAFETY: `oldt` came from tcgetattr.
+    unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSANOW, &oldt) };
+    let _ = write!(out, "\x1b[1B\r\n");
+    let _ = out.flush();
+    if interrupted {
+        // SAFETY: restoring the default action and re-raising ends the process like Ctrl-C does.
+        unsafe {
+            libc::signal(libc::SIGINT, libc::SIG_DFL);
+            libc::raise(libc::SIGINT);
+        }
+    }
+    Some(pass)
 }
 
 /// `read_from_stdin`: one `read(2)` of up to `count` bytes, as a C string (cut at the first NUL).

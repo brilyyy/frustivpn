@@ -27,7 +27,7 @@ use openssl::x509::{X509, X509NameRef, X509VerifyResult};
 
 use crate::config::{Config, PEM_PASSPHRASE_SIZE, strerror};
 use crate::ipv4::{self, Ipv4Config};
-use crate::log::B;
+use crate::log::{B, spinner_set};
 use crate::userinput::Ui;
 use crate::{http, io, log_debug, log_debug_details, log_error, log_info, log_warn};
 
@@ -1273,7 +1273,14 @@ fn pppd_run(t: &mut Tunnel) -> i32 {
         .map_or(-1, |s| s.get_ref().as_raw_fd());
 
     // SAFETY: dup of stderr.
-    let slave_stderr = unsafe { libc::dup(libc::STDERR_FILENO) };
+    // Pretty mode hides pppd's own log; its exit status is still reported.
+    let slave_stderr = unsafe {
+        if crate::log::is_pretty() {
+            libc::open(c"/dev/null".as_ptr(), libc::O_WRONLY)
+        } else {
+            libc::dup(libc::STDERR_FILENO)
+        }
+    };
     if slave_stderr < 0 {
         log_error!("slave stderr: {}\n", strerror(c::errno()));
         return 1;
@@ -1512,6 +1519,7 @@ pub fn on_ppp_if_up(t: &Tunnel) -> i32 {
         log_info!("Adding VPN nameservers...\n");
         ipv4::ipv4_add_nameservers_to_resolv_conf(cfg, ppp_iface, ipv4);
     }
+    spinner_set(None);
     log_info!("Tunnel is up and running.\n");
     sd_notify("READY=1");
     0
@@ -1567,6 +1575,7 @@ fn run(t: &mut Tunnel, ui: &dyn Ui) -> i32 {
             }
         };
     }
+    spinner_set(Some("Connecting to gateway"));
     let ret = 'tunnel: {
         log_debug!("Resolving gateway host ip\n");
         fail!('tunnel);
@@ -1580,6 +1589,7 @@ fn run(t: &mut Tunnel, ui: &dyn Ui) -> i32 {
             break 'tunnel 1;
         }
         log_info!("Connected to gateway.\n");
+        spinner_set(Some("Authenticating"));
 
         let r = match t.config.cookie.clone() {
             Some(c) => http::auth_set_cookie(t, Some(&c)),
@@ -1595,6 +1605,7 @@ fn run(t: &mut Tunnel, ui: &dyn Ui) -> i32 {
         }
         fail!('tunnel);
         log_info!("Authenticated.\n");
+        spinner_set(Some("Requesting VPN address"));
         log_debug!("Cookie: {}\n", B(&t.cookie));
 
         let r = http::auth_request_vpn_allocation(t, ui);
@@ -1607,6 +1618,7 @@ fn run(t: &mut Tunnel, ui: &dyn Ui) -> i32 {
             break 'tunnel 1;
         }
         log_info!("Remote gateway has allocated a VPN.\n");
+        spinner_set(Some("Establishing tunnel"));
 
         if ssl_connect(t, ui) != 0 {
             fail!('tunnel);
@@ -1658,6 +1670,7 @@ fn run(t: &mut Tunnel, ui: &dyn Ui) -> i32 {
         log_info!("Terminated {}.\n", PPP_DAEMON);
         r
     };
+    spinner_set(None);
     if ret == CANCELLED {
         ssl_disconnect(t);
         return CANCELLED;

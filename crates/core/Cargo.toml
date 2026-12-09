@@ -19,6 +19,8 @@ frustivpn-ipv4.workspace = true
 frustivpn-saml.workspace = true
 frustivpn-userinput.workspace = true
 frustivpn-xml.workspace = true
+owo-colors = { version = "4.4.2", default-features = false, features = ["supports-colors"] }
+spinners = "5.0.0"
 
 [lints]
 workspace = true
