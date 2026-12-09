@@ -431,8 +431,7 @@ fn route_cmd(r: &Route, verb: &str) -> i32 {
     if crate::log::is_pretty() {
         c.stdout(std::process::Stdio::null());
     }
-    match c.status()
-    {
+    match c.status() {
         Ok(_) => 0,
         Err(e) => {
             ERRNO.with(|x| x.set(e.raw_os_error().unwrap_or(0)));

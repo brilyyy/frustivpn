@@ -1,0 +1,35 @@
+{
+  "ci": null,
+  "linker": null,
+  "lints": "beautiful-rust",
+  "updated_at": "2026-12-09T16:51:43Z",
+  "waivers": [
+    {
+      "added_at": "2026-12-09T16:52:06Z",
+      "reason": "INFALLIBLE: validated or requested just above",
+      "rule": "PROD_UNWRAP"
+    },
+    {
+      "added_at": "2026-12-09T16:52:06Z",
+      "reason": "best-effort terminal/pinentry writes; failure is unactionable",
+      "rule": "SILENT_ERROR_DROP"
+    },
+    {
+      "added_at": "2026-12-09T16:52:06Z",
+      "file": "crates/core/src/tunnel.rs",
+      "reason": "platform-dependent casts, reason given",
+      "rule": "BROAD_ALLOW_SUPPRESSION"
+    },
+    {
+      "added_at": "2026-12-09T16:53:28Z",
+      "reason": "named setters/private helpers or C-ABI shims; a 2-variant enum adds churn without clarity",
+      "rule": "RAW_BOOL_PARAM"
+    },
+    {
+      "added_at": "2026-12-09T16:53:28Z",
+      "reason": "owned copies needed to build Config/argv Vec<String>; Arc clones are cheap",
+      "rule": "CLONE_DENSITY"
+    }
+  ],
+  "workspace": true
+}

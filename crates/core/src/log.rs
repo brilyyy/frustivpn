@@ -4,8 +4,8 @@
 use std::ffi::CString;
 use std::fmt;
 use std::io::Write;
-use std::sync::atomic::{AtomicBool, AtomicI32, Ordering::Relaxed};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering::Relaxed};
 
 use owo_colors::OwoColorize;
 use spinners::{Spinner, Spinners, Stream};

@@ -9,9 +9,7 @@ use frustivpn_core::config::{
     COOKIE_SIZE, Config, GATEWAY_HOST_SIZE, HAVE_RESOLVCONF, IF_NAMESIZE, OTP_SIZE, PASSWORD_SIZE,
     PEM_PASSPHRASE_SIZE, REALM_SIZE, USERNAME_SIZE, cap, load_config, strerror, strtol0,
 };
-use frustivpn_core::log::{
-    B, decrease_verbosity, increase_verbosity, init_logging, set_syslog,
-};
+use frustivpn_core::log::{B, decrease_verbosity, increase_verbosity, init_logging, set_syslog};
 use frustivpn_core::userinput::{TerminalUi, Ui, read_from_stdin};
 use frustivpn_core::{log_debug, log_debug_all, log_error, log_warn};
 
@@ -56,7 +54,12 @@ fn opt(name: &'static str, value: &'static str, help: &'static str, heading: &'s
 }
 
 /// `--name[=value]`: the value is optional and only attached with `=`.
-fn opt_value(name: &'static str, value: &'static str, help: &'static str, heading: &'static str) -> Arg {
+fn opt_value(
+    name: &'static str,
+    value: &'static str,
+    help: &'static str,
+    heading: &'static str,
+) -> Arg {
     opt(name, value, help, heading)
         .num_args(0..=1)
         .require_equals(true)
@@ -100,45 +103,195 @@ pub fn command() -> Command {
                 .help_heading("General")
                 .action(ArgAction::Count),
         )
-        .arg(flag("use-syslog", "Log to syslog instead of the terminal", "General"))
+        .arg(flag(
+            "use-syslog",
+            "Log to syslog instead of the terminal",
+            "General",
+        ))
         .arg(opt("username", "USER", "VPN account username", AUTH).short('u'))
         .arg(opt("password", "PASS", "VPN account password", AUTH).short('p'))
         .arg(opt("otp", "OTP", "One-time password", AUTH).short('o'))
-        .arg(opt("otp-prompt", "PROMPT", "Look for an OTP prompt starting with this string", AUTH))
-        .arg(opt("otp-delay", "SECONDS", "Wait this long before sending the OTP", AUTH))
-        .arg(flag("no-ftm-push", "Do not use FTM push even if the server offers it", AUTH))
-        .arg(opt("cookie", "COOKIE", "A valid session cookie (SVPNCOOKIE)", AUTH))
-        .arg(flag("cookie-on-stdin", "Read the session cookie from standard input", AUTH))
-        .arg(opt_value("saml-login", "PORT", "Run an HTTP server for SAML login (default port 8020)", AUTH))
-        .arg(opt("pinentry", "PROGRAM", "Ask this program for secrets instead of the terminal", AUTH))
+        .arg(opt(
+            "otp-prompt",
+            "PROMPT",
+            "Look for an OTP prompt starting with this string",
+            AUTH,
+        ))
+        .arg(opt(
+            "otp-delay",
+            "SECONDS",
+            "Wait this long before sending the OTP",
+            AUTH,
+        ))
+        .arg(flag(
+            "no-ftm-push",
+            "Do not use FTM push even if the server offers it",
+            AUTH,
+        ))
+        .arg(opt(
+            "cookie",
+            "COOKIE",
+            "A valid session cookie (SVPNCOOKIE)",
+            AUTH,
+        ))
+        .arg(flag(
+            "cookie-on-stdin",
+            "Read the session cookie from standard input",
+            AUTH,
+        ))
+        .arg(opt_value(
+            "saml-login",
+            "PORT",
+            "Run an HTTP server for SAML login (default port 8020)",
+            AUTH,
+        ))
+        .arg(opt(
+            "pinentry",
+            "PROGRAM",
+            "Ask this program for secrets instead of the terminal",
+            AUTH,
+        ))
         .arg(opt("realm", "REALM", "Authentication realm", AUTH))
         .arg(opt("ifname", "IFACE", "Bind to this interface", NET))
-        .arg(opt("sni", "NAME", "Server name (SNI) for the TLS handshake, if not the host", NET))
-        .arg(opt("set-routes", "0|1", "Configure routes when the tunnel is up", NET).overrides_with("no-routes"))
-        .arg(flag("no-routes", "Do not configure routes (--set-routes=0)", NET).overrides_with("set-routes"))
-        .arg(opt("half-internet-routes", "0|1", "Add 0.0.0.0/1 and 128.0.0.0/1 instead of replacing the default route", NET))
-        .arg(opt("set-dns", "0|1", "Add the VPN name servers to /etc/resolv.conf", NET).overrides_with("no-dns"))
+        .arg(opt(
+            "sni",
+            "NAME",
+            "Server name (SNI) for the TLS handshake, if not the host",
+            NET,
+        ))
+        .arg(
+            opt(
+                "set-routes",
+                "0|1",
+                "Configure routes when the tunnel is up",
+                NET,
+            )
+            .overrides_with("no-routes"),
+        )
+        .arg(
+            flag("no-routes", "Do not configure routes (--set-routes=0)", NET)
+                .overrides_with("set-routes"),
+        )
+        .arg(opt(
+            "half-internet-routes",
+            "0|1",
+            "Add 0.0.0.0/1 and 128.0.0.0/1 instead of replacing the default route",
+            NET,
+        ))
+        .arg(
+            opt(
+                "set-dns",
+                "0|1",
+                "Add the VPN name servers to /etc/resolv.conf",
+                NET,
+            )
+            .overrides_with("no-dns"),
+        )
         .arg(flag("no-dns", "Do not reconfigure DNS (--set-dns=0)", NET).overrides_with("set-dns"))
-        .arg(opt("persistent", "SECONDS", "Reconnect every SECONDS when the tunnel drops", NET))
-        .arg(opt("ca-file", "FILE", "PEM CA bundle to verify the gateway instead of the system store", TLS))
-        .arg(opt("user-cert", "FILE", "PEM client certificate (or a pkcs11: URI)", TLS))
+        .arg(opt(
+            "persistent",
+            "SECONDS",
+            "Reconnect every SECONDS when the tunnel drops",
+            NET,
+        ))
+        .arg(opt(
+            "ca-file",
+            "FILE",
+            "PEM CA bundle to verify the gateway instead of the system store",
+            TLS,
+        ))
+        .arg(opt(
+            "user-cert",
+            "FILE",
+            "PEM client certificate (or a pkcs11: URI)",
+            TLS,
+        ))
         .arg(opt("user-key", "FILE", "PEM client key", TLS))
-        .arg(opt("pem-passphrase", "PASS", "Pass phrase for the PEM key", TLS))
-        .arg(opt("trusted-cert", "DIGEST", "Trust a gateway by its sha256 digest (repeatable)", TLS))
-        .arg(flag("insecure-ssl", "Do not disable insecure TLS protocols/ciphers", TLS))
-        .arg(opt("cipher-list", "CIPHERS", "OpenSSL ciphers to use (TLS 1.2 or lower)", TLS))
-        .arg(opt("min-tls", "VERSION", "Minimum TLS version: 1.0, 1.1, 1.2 or 1.3", TLS))
-        .arg(flag("seclevel-1", "Add @SECLEVEL=1 to the cipher list", TLS))
-        .arg(opt("pppd-use-peerdns", "0|1", "Ask the peer for DNS servers and let pppd rewrite resolv.conf", PPPD).overrides_with("pppd-no-peerdns"))
-        .arg(flag("pppd-no-peerdns", "Same as --pppd-use-peerdns=0", PPPD).overrides_with("pppd-use-peerdns"))
-        .arg(opt("pppd-log", "FILE", "Run pppd in debug mode and log to FILE", PPPD))
-        .arg(opt("pppd-plugin", "FILE", "Use this pppd plugin to configure resolver and routes", PPPD))
+        .arg(opt(
+            "pem-passphrase",
+            "PASS",
+            "Pass phrase for the PEM key",
+            TLS,
+        ))
+        .arg(opt(
+            "trusted-cert",
+            "DIGEST",
+            "Trust a gateway by its sha256 digest (repeatable)",
+            TLS,
+        ))
+        .arg(flag(
+            "insecure-ssl",
+            "Do not disable insecure TLS protocols/ciphers",
+            TLS,
+        ))
+        .arg(opt(
+            "cipher-list",
+            "CIPHERS",
+            "OpenSSL ciphers to use (TLS 1.2 or lower)",
+            TLS,
+        ))
+        .arg(opt(
+            "min-tls",
+            "VERSION",
+            "Minimum TLS version: 1.0, 1.1, 1.2 or 1.3",
+            TLS,
+        ))
+        .arg(flag(
+            "seclevel-1",
+            "Add @SECLEVEL=1 to the cipher list",
+            TLS,
+        ))
+        .arg(
+            opt(
+                "pppd-use-peerdns",
+                "0|1",
+                "Ask the peer for DNS servers and let pppd rewrite resolv.conf",
+                PPPD,
+            )
+            .overrides_with("pppd-no-peerdns"),
+        )
+        .arg(
+            flag("pppd-no-peerdns", "Same as --pppd-use-peerdns=0", PPPD)
+                .overrides_with("pppd-use-peerdns"),
+        )
+        .arg(opt(
+            "pppd-log",
+            "FILE",
+            "Run pppd in debug mode and log to FILE",
+            PPPD,
+        ))
+        .arg(opt(
+            "pppd-plugin",
+            "FILE",
+            "Use this pppd plugin to configure resolver and routes",
+            PPPD,
+        ))
         .arg(opt("pppd-ifname", "NAME", "pppd interface name", PPPD))
-        .arg(opt("pppd-ipparam", "STRING", "Extra parameter for the ip-up/ip-down scripts", PPPD))
-        .arg(opt("pppd-call", "NAME", "Use /etc/ppp/peers/NAME and run pppd with 'call NAME'", PPPD))
-        .arg(opt_value("pppd-accept-remote", "0|1", "Run pppd with ipcp-accept-remote (disable for pppd < 2.5.0)", PPPD));
+        .arg(opt(
+            "pppd-ipparam",
+            "STRING",
+            "Extra parameter for the ip-up/ip-down scripts",
+            PPPD,
+        ))
+        .arg(opt(
+            "pppd-call",
+            "NAME",
+            "Use /etc/ppp/peers/NAME and run pppd with 'call NAME'",
+            PPPD,
+        ))
+        .arg(opt_value(
+            "pppd-accept-remote",
+            "0|1",
+            "Run pppd with ipcp-accept-remote (disable for pppd < 2.5.0)",
+            PPPD,
+        ));
     if HAVE_RESOLVCONF {
-        c = c.arg(opt("use-resolvconf", "0|1", "Use resolvconf to update /etc/resolv.conf if possible", NET));
+        c = c.arg(opt(
+            "use-resolvconf",
+            "0|1",
+            "Use resolvconf to update /etc/resolv.conf if possible",
+            NET,
+        ));
     }
     c
 }
@@ -197,7 +350,10 @@ fn sysconfdir() -> String {
 
 /// The values of an option, in the order given.
 fn vals<'a>(m: &'a ArgMatches, id: &str) -> impl Iterator<Item = &'a [u8]> {
-    m.get_many::<OsString>(id).into_iter().flatten().map(|s| s.as_bytes())
+    m.get_many::<OsString>(id)
+        .into_iter()
+        .flatten()
+        .map(|s| s.as_bytes())
 }
 
 /// Hides a `-p`/`--password` value from `ps` in every spelling getopt accepted: `-p X`,
@@ -210,10 +366,16 @@ fn scrub_password(args: &[OsString], pw: &[u8]) {
     for (i, a) in args.iter().enumerate() {
         let a = a.as_bytes();
         let at = if a.starts_with(b"--") {
-            a.iter().position(|&c| c == b'=').filter(|&e| long_of(&a[..e]) && &a[e + 1..] == pw).map(|e| e + 1)
+            a.iter()
+                .position(|&c| c == b'=')
+                .filter(|&e| long_of(&a[..e]) && &a[e + 1..] == pw)
+                .map(|e| e + 1)
         } else if a.starts_with(b"-p") && &a[2..] == pw {
             Some(2)
-        } else if a == pw && i > 0 && (args[i - 1].as_bytes() == b"-p" || long_of(args[i - 1].as_bytes())) {
+        } else if a == pw
+            && i > 0
+            && (args[i - 1].as_bytes() == b"-p" || long_of(args[i - 1].as_bytes()))
+        {
             Some(0)
         } else {
             None
@@ -317,7 +479,11 @@ fn parse_and_prepare(args: &[OsString]) -> Result<Config, End> {
     for o in vals(&m, "pppd-call") {
         cli_cfg.pppd_call = Some(o.to_vec());
     }
-    for occ in m.get_occurrences::<OsString>("pppd-accept-remote").into_iter().flatten() {
+    for occ in m
+        .get_occurrences::<OsString>("pppd-accept-remote")
+        .into_iter()
+        .flatten()
+    {
         match occ.map(|s| s.as_bytes()).next() {
             Some(o) => match tob(o) {
                 v if v < 0 => log_warn!("Bad pppd-accept-remote option: \"{}\"\n", B(o)),
@@ -405,7 +571,11 @@ fn parse_and_prepare(args: &[OsString]) -> Result<Config, End> {
             Some(c) => cli_cfg.cookie = Some(with_cookie_prefix(&c)),
         }
     }
-    for occ in m.get_occurrences::<OsString>("saml-login").into_iter().flatten() {
+    for occ in m
+        .get_occurrences::<OsString>("saml-login")
+        .into_iter()
+        .flatten()
+    {
         let given = occ.map(|s| s.as_bytes()).next();
         let port = given.map_or(8020, strtol0);
         if !(0..=65535).contains(&port) {

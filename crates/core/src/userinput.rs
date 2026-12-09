@@ -125,7 +125,11 @@ fn boxed_read_password(prompt: &[u8], len: usize) -> Option<Vec<u8>> {
         "╮".cyan()
     );
     // The box is drawn once, then the cursor goes back up into its middle line.
-    let _ = write!(out, "\n{}\n\x1b[2A", format_args!("╰{}╯", "─".repeat(BOX_W)).cyan());
+    let _ = write!(
+        out,
+        "\n{}\n\x1b[2A",
+        format_args!("╰{}╯", "─".repeat(BOX_W)).cyan()
+    );
     let draw = |out: &mut std::io::StdoutLock, stars: usize| {
         let shown = stars.min(BOX_W - 2);
         let _ = write!(
