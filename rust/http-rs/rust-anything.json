@@ -1,0 +1,433 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "reference/src/shim_http.c",
+  "language": "c",
+  "kind": "c-abi",
+  "crate_name": "http-rs",
+  "exports": [
+    {
+      "name": "shim_url_encode",
+      "file": "reference/src/shim_http.c",
+      "line": 127,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        },
+        {
+          "name": "out",
+          "ts_type": "buffer",
+          "optional": false,
+          "rest": false,
+          "native_type": "unsigned char*"
+        },
+        {
+          "name": "out_len",
+          "ts_type": "len:1",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "int shim_url_encode(const char *s, unsigned char *out, size_t out_len)"
+    },
+    {
+      "name": "shim_find_header",
+      "file": "reference/src/shim_http.c",
+      "line": 141,
+      "params": [
+        {
+          "name": "res",
+          "ts_type": "bytes",
+          "optional": false,
+          "rest": false,
+          "native_type": "const unsigned char*"
+        },
+        {
+          "name": "res_len",
+          "ts_type": "len:0",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        },
+        {
+          "name": "header",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "int shim_find_header(const unsigned char *res, size_t res_len, const char *header)"
+    },
+    {
+      "name": "shim_get_value_from_response",
+      "file": "reference/src/shim_http.c",
+      "line": 155,
+      "params": [
+        {
+          "name": "buf",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        },
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        },
+        {
+          "name": "out",
+          "ts_type": "buffer",
+          "optional": false,
+          "rest": false,
+          "native_type": "unsigned char*"
+        },
+        {
+          "name": "out_len",
+          "ts_type": "len:2",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "int shim_get_value_from_response(const char *buf, const char *key, unsigned char *out, size_t out_len)"
+    },
+    {
+      "name": "shim_get_action_url",
+      "file": "reference/src/shim_http.c",
+      "line": 166,
+      "params": [
+        {
+          "name": "buf",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        },
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        },
+        {
+          "name": "out",
+          "ts_type": "buffer",
+          "optional": false,
+          "rest": false,
+          "native_type": "unsigned char*"
+        },
+        {
+          "name": "out_len",
+          "ts_type": "len:2",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "int shim_get_action_url(const char *buf, const char *key, unsigned char *out, size_t out_len)"
+    },
+    {
+      "name": "shim_auth_set_cookie",
+      "file": "reference/src/shim_http.c",
+      "line": 178,
+      "params": [
+        {
+          "name": "line",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        },
+        {
+          "name": "out",
+          "ts_type": "buffer",
+          "optional": false,
+          "rest": false,
+          "native_type": "unsigned char*"
+        },
+        {
+          "name": "out_len",
+          "ts_type": "len:1",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "int shim_auth_set_cookie(const char *line, unsigned char *out, size_t out_len)"
+    },
+    {
+      "name": "shim_http_receive",
+      "file": "reference/src/shim_http.c",
+      "line": 191,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "bytes",
+          "optional": false,
+          "rest": false,
+          "native_type": "const unsigned char*"
+        },
+        {
+          "name": "data_len",
+          "ts_type": "len:0",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        },
+        {
+          "name": "chunk",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        },
+        {
+          "name": "out",
+          "ts_type": "buffer",
+          "optional": false,
+          "rest": false,
+          "native_type": "unsigned char*"
+        },
+        {
+          "name": "out_len",
+          "ts_type": "len:3",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        },
+        {
+          "name": "resp_size",
+          "ts_type": "out",
+          "optional": false,
+          "rest": false,
+          "native_type": "int*"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "int shim_http_receive(const unsigned char *data, size_t data_len, size_t chunk, unsigned char *out, size_t out_len, int *resp_size)"
+    },
+    {
+      "name": "shim_auth_log_in",
+      "file": "reference/src/shim_http.c",
+      "line": 213,
+      "params": [
+        {
+          "name": "username",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        },
+        {
+          "name": "password",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        },
+        {
+          "name": "realm",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        },
+        {
+          "name": "otp",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        },
+        {
+          "name": "otp_prompt",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        },
+        {
+          "name": "saml_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        },
+        {
+          "name": "hostcheck",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        },
+        {
+          "name": "check_vd",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        },
+        {
+          "name": "no_ftm_push",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "otp_reply",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        },
+        {
+          "name": "responses",
+          "ts_type": "bytes",
+          "optional": false,
+          "rest": false,
+          "native_type": "const unsigned char*"
+        },
+        {
+          "name": "responses_len",
+          "ts_type": "len:10",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        },
+        {
+          "name": "out_req",
+          "ts_type": "buffer",
+          "optional": false,
+          "rest": false,
+          "native_type": "unsigned char*"
+        },
+        {
+          "name": "out_req_len",
+          "ts_type": "len:12",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        },
+        {
+          "name": "out_prompt",
+          "ts_type": "buffer",
+          "optional": false,
+          "rest": false,
+          "native_type": "unsigned char*"
+        },
+        {
+          "name": "out_prompt_len",
+          "ts_type": "len:14",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        },
+        {
+          "name": "out_cookie",
+          "ts_type": "buffer",
+          "optional": false,
+          "rest": false,
+          "native_type": "unsigned char*"
+        },
+        {
+          "name": "out_cookie_len",
+          "ts_type": "len:16",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "int shim_auth_log_in(const char *username, const char *password, const char *realm, const char *otp, const char *otp_prompt, const char *saml_id, const char *hostcheck, const char *check_vd, int no_ftm_push, const char *otp_reply, const unsigned char *responses, size_t responses_len, unsigned char *out_req, size_t out_req_len, unsigned char *out_prompt, size_t out_prompt_len, unsigned char *out_cookie, size_t out_cookie_len)"
+    },
+    {
+      "name": "shim_parse_xml_config",
+      "file": "reference/src/shim_http.c",
+      "line": 253,
+      "params": [
+        {
+          "name": "buffer",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        },
+        {
+          "name": "out",
+          "ts_type": "buffer",
+          "optional": false,
+          "rest": false,
+          "native_type": "unsigned char*"
+        },
+        {
+          "name": "out_len",
+          "ts_type": "len:1",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "int shim_parse_xml_config(const char *buffer, unsigned char *out, size_t out_len)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "end_state": "scaffold"
+}

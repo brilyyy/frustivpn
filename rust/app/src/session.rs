@@ -55,36 +55,51 @@ pub fn run(mut cfg: Config, ui: &dyn Ui) -> i32 {
         }
     }
 
-    tunnel_loop(&cfg, ui)
+    tunnel_loop(&mut cfg, ui)
 }
 
-#[cfg(feature = "tunnel")]
-fn tunnel_loop(cfg: &Config, ui: &dyn Ui) -> i32 {
+fn tunnel_loop(cfg: &mut Config, ui: &dyn Ui) -> i32 {
     use fortivpn_core::tunnel::{Handle, run_tunnel};
+    // io.c ignores SIGHUP.
+    // SAFETY: SIG_IGN is a valid disposition.
+    unsafe { libc::signal(libc::SIGHUP, libc::SIG_IGN) };
     let handle = Handle::new();
-    // The signal handler cannot reach the handle, so a watcher passes the signal on.
+    // The signal handler cannot reach the handle, so a watcher passes the real signal on.
     let watcher = handle.clone();
     std::thread::spawn(move || {
-        while SIG.load(Relaxed) == 0 {
-            std::thread::sleep(std::time::Duration::from_millis(50));
+        let mut seen = 0;
+        loop {
+            // SIG stays set, so the persistent loop below also sees a signal that is in transit.
+            let signo = SIG.load(Relaxed);
+            if signo != 0 && signo != seen {
+                watcher.signal(signo);
+                seen = signo;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
         }
-        watcher.cancel();
     });
     loop {
-        let ret = i32::from(run_tunnel(cfg, ui, handle.clone()).is_err());
-        if cfg.persistent > 0 && SIG.load(Relaxed) == 0 {
+        let res = run_tunnel(cfg, ui, handle.clone());
+        if let Err(e) = res
+            && e.cancelled
+            && handle.sig_received() != 0
+        {
+            // The C dies from the signal before io_loop runs: do the same.
+            let signo = handle.sig_received();
+            // SAFETY: restoring the default action and re-raising ends the process like the C.
+            unsafe {
+                libc::signal(signo, libc::SIG_DFL);
+                libc::raise(signo);
+            }
+        }
+        let ret = i32::from(res.is_err());
+        let signalled = handle.sig_received() != 0 || SIG.load(Relaxed) != 0;
+        if cfg.persistent > 0 && !signalled {
             // SAFETY: sleep has no preconditions; a signal ends it early, as in the C.
             unsafe { libc::sleep(cfg.persistent) };
         }
-        if SIG.load(Relaxed) != 0 || cfg.persistent == 0 {
+        if signalled || cfg.persistent == 0 {
             return ret;
         }
     }
-}
-
-/// Until the tunnel module lands: no recorded case reaches past the root check.
-#[cfg(not(feature = "tunnel"))]
-fn tunnel_loop(_cfg: &Config, _ui: &dyn Ui) -> i32 {
-    log_error!("The tunnel is not built into this binary.\n");
-    1
 }

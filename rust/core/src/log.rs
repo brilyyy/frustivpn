@@ -141,6 +141,13 @@ pub fn do_log(verbosity: i32, args: fmt::Arguments) {
     let _ = out.flush();
 }
 
+/// `printf("%s")` to stdout: no level prefix, no syslog (debug_bad_packet's raw line).
+pub fn print_raw(b: &[u8]) {
+    let mut out = std::io::stdout().lock();
+    let _ = out.write_all(b);
+    let _ = out.flush();
+}
+
 /// The text `do_log_packet` builds: prefix, "xx " per byte, the last space replaced by a newline.
 /// With an empty packet that replaces the last character of the prefix (as the C does).
 pub fn format_packet(prefix: &str, packet: &[u8]) -> String {

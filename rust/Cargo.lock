@@ -139,6 +139,8 @@ dependencies = [
  "config-rs",
  "foreign-types",
  "hdlc-rs",
+ "http-rs",
+ "ipv4-rs",
  "libc",
  "openssl",
  "openssl-sys",
@@ -149,6 +151,17 @@ dependencies = [
 
 [[package]]
 name = "hdlc-rs"
+version = "0.1.0"
+
+[[package]]
+name = "http-rs"
+version = "0.1.0"
+dependencies = [
+ "xml-rs",
+]
+
+[[package]]
+name = "ipv4-rs"
 version = "0.1.0"
 
 [[package]]
