@@ -1,5 +1,5 @@
 //! Replays the recorded CLI cases (tests/cases) against the built binary: `cargo nextest run`.
-#![cfg(unix)] // the recorded cases and argv scrubbing are unix-only
+#![cfg(target_os = "macos")] // recorded on macOS: Linux differs (use-resolvconf, route output), Windows has no pppd
 #[test]
 fn app_cases() {
     trycmd::TestCases::new()
