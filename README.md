@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo.png" alt="frustivpn" width="200"></p>
+<p align="center"><img src="assets/banner.png" alt="frustivpn: Fortinet SSL VPN client written in Rust" width="100%"></p>
 
 # frustivpn
 
