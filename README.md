@@ -97,7 +97,8 @@ CI (`.github/workflows/ci.yml`) runs fmt, clippy, tests and `cargo deny` on Linu
 `frustivpn.exe` (CLI only; there is no daemon on Windows) has no pppd to lean on, so PPP (LCP and
 IPCP) runs inside the program and IP packets go through a [Wintun](https://www.wintun.net/) adapter
 named `frustivpn`. Put `wintun.dll` next to `frustivpn.exe` (the release zip does) and run it from
-an elevated prompt (Administrator). The default config is `%ProgramData%\frustivpn\config.toml`.
+an elevated prompt (Administrator). Nothing else needs installing: OpenSSL is linked in; the
+Microsoft Visual C++ Redistributable (2015-2022) must be present, as on most Windows 10/11 machines. The default config is `%ProgramData%\frustivpn\config.toml`.
 Routes are set with `route.exe` and DNS with `netsh`. Not supported on Windows: the `pppd-*`
 options, `use-resolvconf`, `--ifname`, `use-syslog`, the boxed password prompt and the DNS search
 suffix. Build with OpenSSL from vcpkg (`vcpkg install openssl:x64-windows-static-md`, then

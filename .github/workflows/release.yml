@@ -1,9 +1,12 @@
 name: Release
 
 # Push a tag like v0.3.0 (it must match the version in Cargo.toml) to build and publish.
+# Run it by hand (Actions tab, or `gh workflow run release.yml`) to only build: the archives
+# are attached to the run as artifacts and nothing is published.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -29,10 +32,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Tag matches Cargo.toml
+        if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         run: |
           v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "tag ${GITHUB_REF_NAME} != Cargo.toml v$v" >&2; exit 1; }
+      - name: Archive version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then v="$GITHUB_REF_NAME"; else v="v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)-${GITHUB_SHA::7}"; fi
+          echo "VER=$v" >> "$GITHUB_ENV"
       - name: System packages (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -50,7 +59,7 @@ jobs:
       - name: Package
         shell: bash
         run: |
-          name="frustivpn-${GITHUB_REF_NAME}-${{ matrix.target }}"
+          name="frustivpn-${VER}-${{ matrix.target }}"
           mkdir "$name"
           cp target/release/frustivpn target/release/frustivpnd LICENSE README.md "$name/"
           tar czf "$name.tar.gz" "$name"
@@ -72,10 +81,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Tag matches Cargo.toml
+        if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         run: |
           v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "tag ${GITHUB_REF_NAME} != Cargo.toml v$v" >&2; exit 1; }
+      - name: Archive version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then v="$GITHUB_REF_NAME"; else v="v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)-${GITHUB_SHA::7}"; fi
+          echo "VER=$v" >> "$GITHUB_ENV"
       - run: vcpkg install openssl:x64-windows-static-md
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -85,7 +100,7 @@ jobs:
       - name: Package
         shell: pwsh
         run: |
-          $name = "frustivpn-$env:GITHUB_REF_NAME-x86_64-pc-windows-msvc"
+          $name = "frustivpn-$env:VER-x86_64-pc-windows-msvc"
           Invoke-WebRequest "https://www.wintun.net/builds/wintun-$env:WINTUN_VERSION.zip" -OutFile wintun.zip
           if ((Get-FileHash wintun.zip -Algorithm SHA256).Hash.ToLower() -ne $env:WINTUN_SHA256) { throw "wintun.zip checksum mismatch" }
           Expand-Archive wintun.zip -DestinationPath wintun-src
@@ -102,6 +117,7 @@ jobs:
 
   publish:
     needs: [build, build-windows]
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
