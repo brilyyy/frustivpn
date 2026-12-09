@@ -1,0 +1,3 @@
+WARN:   You should not pass the password on the command line. Type it interactively or use a configuration file instead.
+WARN:   Could not load configuration file "." (Is a directory).
+ERROR:  This process was not spawned with root privileges, which are required.

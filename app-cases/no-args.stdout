@@ -1,0 +1,2 @@
+WARN:   Could not load configuration file "/usr/local/etc/openfortivpn/config" (No such file or directory).
+ERROR:  Specify a valid host:port couple.

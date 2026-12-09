@@ -1,0 +1,5 @@
+bin.name = "openfortivpn"
+args = ["-c", "c.conf", "-vv", "-u", "cliuser", "-p", "clipw"]
+status.code = 1
+fs.sandbox = true
+fs.base = "merge-cli-user.in"

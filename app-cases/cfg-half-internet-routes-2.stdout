@@ -1,0 +1,12 @@
+DEBUG:  ATTENTION: the output contains sensitive information such as the THE CLEAR TEXT PASSWORD.
+DEBUG:  openfortivpn 1.24.2
+DEBUG:  revision v1.24.2+git1.g29842a8
+WARN:   Bad half-internet-routes in configuration file: "yes".
+DEBUG:  Loaded configuration file "c.conf".
+DEBUG:  Loaded password from configuration file "c.conf"
+DEBUG:  Configuration host = "gw.example.com"
+DEBUG:  Configuration realm = ""
+DEBUG:  Configuration port = "443"
+DEBUG:  Configuration username = "u"
+DEBUG:  Configuration password = "p"
+ERROR:  This process was not spawned with root privileges, which are required.

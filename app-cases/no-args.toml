@@ -1,0 +1,4 @@
+bin.name = "openfortivpn"
+args = []
+status.code = 254
+fs.sandbox = true

@@ -1,0 +1,2 @@
+WARN:   Could not load configuration file "/usr/local/etc/openfortivpn/config" (No such file or directory).
+ERROR:  This process was not spawned with root privileges, which are required.

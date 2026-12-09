@@ -1,0 +1,7 @@
+[workspace]
+resolver = "3"
+members = ["app"]
+
+[workspace.dependencies]
+openssl = "0.10"
+libc = "0.2"

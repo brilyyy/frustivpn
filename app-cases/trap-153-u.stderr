@@ -1,0 +1,18 @@
+openfortivpn: option `--ifname' requires an argument
+Usage: openfortivpn [<host>[:<port>]] [-u <user>] [-p <pass>]
+                    [--cookie=<cookie>] [--cookie-on-stdin] [--saml-login]
+                    [--otp=<otp>] [--otp-delay=<delay>] [--otp-prompt=<prompt>]
+                    [--pinentry=<program>] [--realm=<realm>]
+                    [--ifname=<ifname>] [--set-routes=<0|1>]
+                    [--half-internet-routes=<0|1>] [--set-dns=<0|1>]
+                    [--pppd-use-peerdns=<0|1>] [--pppd-log=<file>]
+                    [--pppd-ifname=<string>] [--pppd-ipparam=<string>]
+                    [--pppd-call=<name>] [--pppd-plugin=<file>]
+                    [--pppd-accept-remote=<0|1>]
+                    [--ca-file=<file>]
+                    [--user-cert=<file>] [--user-key=<file>]
+                    [--use-syslog] [--trusted-cert=<digest>]
+                    [--persistent=<interval>] [-c <file>] [-v|-q]
+       openfortivpn --help
+       openfortivpn --version
+

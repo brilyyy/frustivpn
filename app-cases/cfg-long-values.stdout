@@ -1,0 +1,12 @@
+DEBUG:  ATTENTION: the output contains sensitive information such as the THE CLEAR TEXT PASSWORD.
+DEBUG:  openfortivpn 1.24.2
+DEBUG:  revision v1.24.2+git1.g29842a8
+DEBUG:  Loaded configuration file "c.conf".
+DEBUG:  Loaded password from configuration file "c.conf"
+DEBUG:  Configuration host = "gw"
+DEBUG:  Configuration realm = "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+DEBUG:  Configuration port = "443"
+DEBUG:  Configuration username = "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu"
+DEBUG:  Configuration password = "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+DEBUG:  One-time password = "oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+ERROR:  This process was not spawned with root privileges, which are required.

@@ -1,0 +1,5 @@
+DEBUG:  openfortivpn 1.24.2
+DEBUG:  revision v1.24.2+git1.g29842a8
+WARN:   Bad key in configuration file: "".
+DEBUG:  Loaded configuration file "c.conf".
+ERROR:  Specify a username.

@@ -1,0 +1,4 @@
+bin.name = "openfortivpn"
+args = ["-vvvv", "-u", "u", "-p", "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp", "h"]
+status.code = 1
+fs.sandbox = true

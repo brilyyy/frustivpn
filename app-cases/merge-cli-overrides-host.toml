@@ -1,0 +1,5 @@
+bin.name = "openfortivpn"
+args = ["-c", "c.conf", "-vv", "other:9999"]
+status.code = 1
+fs.sandbox = true
+fs.base = "merge-cli-overrides-host.in"

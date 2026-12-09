@@ -1,0 +1,4 @@
+bin.name = "openfortivpn"
+args = ["vpn-gateway:8443", "--saml-login"]
+status.code = 1
+fs.sandbox = true

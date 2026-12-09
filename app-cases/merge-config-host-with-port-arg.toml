@@ -1,0 +1,5 @@
+bin.name = "openfortivpn"
+args = ["-c", "c.conf", "-vv", "gw2"]
+status.code = 1
+fs.sandbox = true
+fs.base = "merge-config-host-with-port-arg.in"

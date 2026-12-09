@@ -1,0 +1,4 @@
+bin.name = "openfortivpn"
+args = ["--cookie=SVPNCOOKIE=abc123", "-vv", "héllo wörld"]
+status.code = 1
+fs.sandbox = true

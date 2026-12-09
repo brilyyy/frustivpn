@@ -1,0 +1,5 @@
+bin.name = "openfortivpn"
+args = ["-c", "c.conf", "-vv", "--realm=clirealm"]
+status.code = 1
+fs.sandbox = true
+fs.base = "merge-cli-realm.in"

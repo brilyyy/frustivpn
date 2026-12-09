@@ -1,0 +1,5 @@
+bin.name = "openfortivpn"
+args = ["-c", "c.conf", "-vvvv"]
+status.code = 1
+fs.sandbox = true
+fs.base = "cfg-no-ftm-push-10.in"

@@ -1,0 +1,5 @@
+bin.name = "openfortivpn"
+args = ["-c", "missing-input.txt", "-vvvv"]
+status.code = 254
+fs.sandbox = true
+fs.base = "trap-296-c.in"

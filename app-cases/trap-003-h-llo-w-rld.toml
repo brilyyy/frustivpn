@@ -1,0 +1,4 @@
+bin.name = "openfortivpn"
+args = ["héllo wörld", "--username=foo", "--pinentry=pinentry-mac"]
+status.code = 1
+fs.sandbox = true

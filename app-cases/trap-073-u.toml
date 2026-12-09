@@ -1,0 +1,4 @@
+bin.name = "openfortivpn"
+args = ["-u", "héllo wörld", "-p", "pw", "--half-internet-routes=on", "-vv", "h"]
+status.code = 1
+fs.sandbox = true

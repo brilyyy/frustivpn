@@ -1,0 +1,4 @@
+bin.name = "openfortivpn"
+args = ["--saml-login=abc", "-vv", "héllo wörld"]
+status.code = 254
+fs.sandbox = true
