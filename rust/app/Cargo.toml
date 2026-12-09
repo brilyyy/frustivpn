@@ -14,3 +14,6 @@ clap = "4"
 config-rs = { path = "../config-rs" }
 fortivpn-core = { path = "../core" }
 libc = { workspace = true }
+
+[dev-dependencies]
+trycmd = "1.2.1"
