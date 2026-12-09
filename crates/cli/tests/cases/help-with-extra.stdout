@@ -1,117 +1,74 @@
-Usage: frustivpn [<host>[:<port>]] [-u <user>] [-p <pass>]
-                 [--cookie=<cookie>] [--cookie-on-stdin] [--saml-login]
-                 [--otp=<otp>] [--otp-delay=<delay>] [--otp-prompt=<prompt>]
-                 [--pinentry=<program>] [--realm=<realm>]
-                 [--ifname=<ifname>] [--set-routes=<0|1>]
-                 [--half-internet-routes=<0|1>] [--set-dns=<0|1>]
-                 [--pppd-use-peerdns=<0|1>] [--pppd-log=<file>]
-                 [--pppd-ifname=<string>] [--pppd-ipparam=<string>]
-                 [--pppd-call=<name>] [--pppd-plugin=<file>]
-                 [--pppd-accept-remote=<0|1>]
-                 [--ca-file=<file>]
-                 [--user-cert=<file>] [--user-key=<file>]
-                 [--use-syslog] [--trusted-cert=<digest>]
-                 [--persistent=<interval>] [-c <file>] [-v|-q]
-       frustivpn --help
-       frustivpn --version
-
 Client for PPP+TLS VPN tunnel services.
-frustivpn connects to a VPN by setting up a tunnel to the gateway at
-<host>:<port>. It spawns a pppd process and operates the communication between
-the gateway and this process.
+frustivpn connects to a VPN by setting up a tunnel to the gateway at <host>:<port>. It spawns a pppd process and operates the communication between the gateway and this process.
+
+Usage: frustivpn [OPTIONS] [HOST[:PORT]]
+
+Arguments:
+  [HOST[:PORT]]  VPN gateway, with an optional port (default 443)
 
 Options:
-  -h --help                     Show this help message and exit.
-  --version                     Show version and exit.
-  -c <file>, --config=<file>    Specify a custom configuration file (default:
-                                /usr/local/etc/frustivpn/config).
-  -u <user>, --username=<user>  VPN account username.
-  -p <pass>, --password=<pass>  VPN account password.
-  --cookie=<cookie>             A valid session cookie (SVPNCOOKIE).
-  --cookie-on-stdin             Read the cookie (SVPNCOOKIE) from standard input.
-  --saml-login[=port]           Run a http server to handle SAML login requests
-  -o <otp>, --otp=<otp>         One-Time-Password.
-  --otp-prompt=<prompt>         Search for the OTP prompt starting with this string.
-  --otp-delay=<delay>           Wait <delay> seconds before sending the OTP.
-  --no-ftm-push                 Do not use FTM push if the server provides the option.
-  --pinentry=<program>          Use the program to supply a secret instead of asking for it.
-  --realm=<realm>               Use specified authentication realm.
-  --ifname=<interface>          Bind to interface.
-  --set-routes=[01]             Set if frustivpn should configure routes
-                                when tunnel is up.
-  --sni=<sni>                   Specify a different server name (SNI) than the host argument
-                                during TLS handshake.
-  --no-routes                   Do not configure routes, same as --set-routes=0.
-  --half-internet-routes=[01]   Add two 0.0.0.0/1 and 128.0.0.0/1 routes with higher
-                                priority instead of replacing the default route.
-  --set-dns=[01]                Set if frustivpn should add DNS name servers
-                                and domain search list in /etc/resolv.conf.
-                                If installed resolvconf is used for the update.
-  --no-dns                      Do not reconfigure DNS, same as --set-dns=0.
-  --ca-file=<file>              Use specified PEM-encoded certificate bundle
-                                instead of system-wide store to verify the gateway
-                                certificate.
-  --user-cert=<file>            Use specified PEM-encoded certificate if the server
-                                requires authentication with a certificate.
-  --user-cert=pkcs11:           Use smartcard. Takes also partial or full PKCS11-URI.
-  --user-key=<file>             Use specified PEM-encoded key if the server requires
-                                authentication with a certificate.
-  --pem-passphrase=<pass>       Pass phrase for the PEM-encoded key.
-  --use-syslog                  Log to syslog instead of terminal.
-  --trusted-cert=<digest>       Trust a given gateway. If classical TLS
-                                certificate validation fails, the gateway
-                                certificate will be matched against this value.
-                                <digest> is the X509 certificate's sha256 sum.
-                                This option can be used multiple times to trust
-                                several certificates.
-  --insecure-ssl                Do not disable insecure TLS protocols/ciphers.
-                                Also enable TLS v1.0 if applicable.
-                                If your server requires a specific cipher or protocol,
-                                consider using --cipher-list and/or --min-tls instead.
-  --cipher-list=<ciphers>       OpenSSL ciphers to use. If default does not work
-                                you can try with the cipher suggested in the output
-                                of 'openssl s_client -connect <host:port>'
-                                (e.g. AES256-GCM-SHA384). Applies to TLS v1.2 or
-                                lower only, not to be used with TLS v1.3 ciphers.
-  --min-tls                     Use minimum TLS version instead of system default.
-                                Valid values are 1.0, 1.1, 1.2, 1.3.
-  --seclevel-1                  If --cipher-list is not specified, add @SECLEVEL=1 to
-                                (compiled in) list of ciphers. This lowers limits on
-                                dh key. Applies to TLS v1.2 or lower only.
-  --persistent=<interval>       Run the vpn persistently in a loop and try to re-
-                                connect every <interval> seconds when dropping out.
-  -v                            Increase verbosity. Can be used multiple times
-                                to be even more verbose.
-  -q                            Decrease verbosity. Can be used multiple times
-                                to be even less verbose.
-  --pppd-use-peerdns=[01]       Whether to ask peer ppp server for DNS server
-                                addresses and make pppd rewrite /etc/resolv.conf.
-  --pppd-no-peerdns             Same as --pppd-use-peerdns=0. pppd will not
-                                modify DNS resolution then.
-  --pppd-log=<file>             Set pppd in debug mode and save its logs into
-                                <file>.
-  --pppd-plugin=<file>          Use specified pppd plugin instead of configuring
-                                resolver and routes directly.
-  --pppd-ifname=<string>        Set the pppd interface name, if supported by pppd.
-  --pppd-ipparam=<string>       Provides an extra parameter to the ip-up, ip-pre-up
-                                and ip-down scripts. See man (8) pppd.
-  --pppd-call=<name>            Move most pppd options from pppd cmdline to
-                                /etc/ppp/peers/<name> and invoke pppd with
-                                'call <name>'.
-  --pppd-accept-remote=[01]     Whether to invoke pppd with 'ipcp-accept-remote'.
-                                Disable for pppd < 2.5.0.
+      --version  Show version and exit
+  -h, --help     Print help
+
+General:
+  -c, --config <FILE>  Custom configuration file
+  -v...                Increase verbosity (repeatable)
+  -q...                Decrease verbosity (repeatable)
+      --use-syslog     Log to syslog instead of the terminal
+
+Authentication:
+  -u, --username <USER>      VPN account username
+  -p, --password <PASS>      VPN account password
+  -o, --otp <OTP>            One-time password
+      --otp-prompt <PROMPT>  Look for an OTP prompt starting with this string
+      --otp-delay <SECONDS>  Wait this long before sending the OTP
+      --no-ftm-push          Do not use FTM push even if the server offers it
+      --cookie <COOKIE>      A valid session cookie (SVPNCOOKIE)
+      --cookie-on-stdin      Read the session cookie from standard input
+      --saml-login[=<PORT>]  Run an HTTP server for SAML login (default port 8020)
+      --pinentry <PROGRAM>   Ask this program for secrets instead of the terminal
+      --realm <REALM>        Authentication realm
+
+Network:
+      --ifname <IFACE>              Bind to this interface
+      --sni <NAME>                  Server name (SNI) for the TLS handshake, if not the host
+      --set-routes <0|1>            Configure routes when the tunnel is up
+      --no-routes                   Do not configure routes (--set-routes=0)
+      --half-internet-routes <0|1>  Add 0.0.0.0/1 and 128.0.0.0/1 instead of replacing the default route
+      --set-dns <0|1>               Add the VPN name servers to /etc/resolv.conf
+      --no-dns                      Do not reconfigure DNS (--set-dns=0)
+      --persistent <SECONDS>        Reconnect every SECONDS when the tunnel drops
+
+TLS:
+      --ca-file <FILE>         PEM CA bundle to verify the gateway instead of the system store
+      --user-cert <FILE>       PEM client certificate (or a pkcs11: URI)
+      --user-key <FILE>        PEM client key
+      --pem-passphrase <PASS>  Pass phrase for the PEM key
+      --trusted-cert <DIGEST>  Trust a gateway by its sha256 digest (repeatable)
+      --insecure-ssl           Do not disable insecure TLS protocols/ciphers
+      --cipher-list <CIPHERS>  OpenSSL ciphers to use (TLS 1.2 or lower)
+      --min-tls <VERSION>      Minimum TLS version: 1.0, 1.1, 1.2 or 1.3
+      --seclevel-1             Add @SECLEVEL=1 to the cipher list
+
+pppd:
+      --pppd-use-peerdns <0|1>      Ask the peer for DNS servers and let pppd rewrite resolv.conf
+      --pppd-no-peerdns             Same as --pppd-use-peerdns=0
+      --pppd-log <FILE>             Run pppd in debug mode and log to FILE
+      --pppd-plugin <FILE>          Use this pppd plugin to configure resolver and routes
+      --pppd-ifname <NAME>          pppd interface name
+      --pppd-ipparam <STRING>       Extra parameter for the ip-up/ip-down scripts
+      --pppd-call <NAME>            Use /etc/ppp/peers/NAME and run pppd with 'call NAME'
+      --pppd-accept-remote[=<0|1>]  Run pppd with ipcp-accept-remote (disable for pppd < 2.5.0)
 
 Configuration file:
-  Options can be taken from a configuration file. Options passed in the
-  command line will override those from the configuration file, though. The
-  default configuration file is /usr/local/etc/frustivpn/config,
-  but this can be set using the -c option.
-  A simple configuration file example looks like:
-      # this is a comment
-      host = vpn-gateway
+  Options can be taken from a configuration file; options on the command line override it.
+  Default: /usr/local/etc/frustivpn/config.toml (or the legacy `config` when only that exists);
+  use -c to choose another. A TOML file looks like:
+
+      host = "vpn-gateway"
       port = 8443
-      username = foo
-      password = bar
-      trusted-cert = certificatedigest4daa8c5fe6c...
-      trusted-cert = othercertificatedigest6631bf...
-  For a full-featured configuration see man frustivpn(1).
+      username = "foo"
+      password = "bar"
+      trusted-cert = ["certificatedigest4daa8c5fe6c...", "othercertificatedigest6631bf..."]
+
+  See man frustivpn(1) for all keys.

@@ -1,2 +1,2 @@
-WARN:   Could not load configuration file "/usr/local/etc/frustivpn/config" (No such file or directory).
+WARN:   Could not load configuration file "/nonexistent-sysconf/frustivpn/config.toml" (No such file or directory).
 ERROR:  Specify a valid host:port couple.

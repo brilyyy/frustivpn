@@ -1,137 +1,146 @@
 //! main.c: the command line, the config file, the checks, and the hand-off to the tunnel.
-//! `clap` is only the carrier `units::dispatch` needs; arguments go through `getopt`.
 
+use std::ffi::OsString;
+use std::os::unix::ffi::OsStrExt;
 use std::process::ExitCode;
 
-use clap::Command;
+use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
 use frustivpn_core::config::{
     COOKIE_SIZE, Config, GATEWAY_HOST_SIZE, HAVE_RESOLVCONF, IF_NAMESIZE, OTP_SIZE, PASSWORD_SIZE,
     PEM_PASSPHRASE_SIZE, REALM_SIZE, USERNAME_SIZE, cap, load_config, strerror, strtol0,
 };
 use frustivpn_core::log::{
-    B, decode, decrease_verbosity, encode, increase_verbosity, init_logging, set_syslog,
+    B, decrease_verbosity, increase_verbosity, init_logging, set_syslog,
 };
 use frustivpn_core::userinput::{TerminalUi, Ui, read_from_stdin};
 use frustivpn_core::{log_debug, log_debug_all, log_error, log_warn};
 
-use crate::getopt::{Getopt, HasArg, Kind, LongOpt, Step};
-use crate::{session, text};
+use crate::session;
 
-/// The command `units::dispatch` gets: argv is read by `run`, not by clap.
-pub const ROOT: &str = "frustivpn";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const REVISION: &str = "unavailable";
 const SYSCONFDIR: &str = "/usr/local/etc";
 
+const ABOUT: &str = "Client for PPP+TLS VPN tunnel services.\n\
+frustivpn connects to a VPN by setting up a tunnel to the gateway at <host>:<port>. \
+It spawns a pppd process and operates the communication between the gateway and this process.";
+
+const CONFIG_HELP: &str = "Configuration file:\n  \
+Options can be taken from a configuration file; options on the command line override it.\n  \
+Default: /usr/local/etc/frustivpn/config.toml (or the legacy `config` when only that exists);\n  \
+use -c to choose another. A TOML file looks like:\n\n      \
+host = \"vpn-gateway\"\n      port = 8443\n      username = \"foo\"\n      password = \"bar\"\n      \
+trusted-cert = [\"certificatedigest4daa8c5fe6c...\", \"othercertificatedigest6631bf...\"]\n\n  \
+See man frustivpn(1) for all keys.";
+
+/// A flag that may be repeated (the last one wins, so a repeat is not an error).
+fn flag(name: &'static str, help: &'static str, heading: &'static str) -> Arg {
+    Arg::new(name)
+        .long(name)
+        .help(help)
+        .help_heading(heading)
+        .action(ArgAction::SetTrue)
+        .overrides_with(name)
+}
+
+/// An option with a value; every occurrence is kept, in order.
+fn opt(name: &'static str, value: &'static str, help: &'static str, heading: &'static str) -> Arg {
+    Arg::new(name)
+        .long(name)
+        .value_name(value)
+        .help(help)
+        .help_heading(heading)
+        .action(ArgAction::Append)
+        .value_parser(value_parser!(OsString))
+        .allow_hyphen_values(true)
+}
+
+/// `--name[=value]`: the value is optional and only attached with `=`.
+fn opt_value(name: &'static str, value: &'static str, help: &'static str, heading: &'static str) -> Arg {
+    opt(name, value, help, heading)
+        .num_args(0..=1)
+        .require_equals(true)
+}
+
 pub fn command() -> Command {
-    Command::new(ROOT)
-        .disable_help_flag(true)
+    const AUTH: &str = "Authentication";
+    const NET: &str = "Network";
+    const TLS: &str = "TLS";
+    const PPPD: &str = "pppd";
+    let mut c = Command::new("frustivpn")
+        .about(ABOUT)
+        .after_help(CONFIG_HELP)
+        .version(VERSION)
         .disable_version_flag(true)
-}
-
-fn usage() -> String {
-    let resolvconf = if HAVE_RESOLVCONF {
-        "[--use-resolvconf=<0|1>] "
-    } else {
-        ""
-    };
-    format!("{}{resolvconf}{}", text::USAGE_A, text::USAGE_B)
-}
-
-fn help() -> String {
-    let rc = if HAVE_RESOLVCONF {
-        text::RESOLVCONF_HELP
-    } else {
-        ""
-    };
-    format!(
-        "{}{}{}{}{}{rc}{}",
-        usage(),
-        text::SUMMARY,
-        text::P1,
-        text::P2,
-        text::PPPD_HELP,
-        text::CONFIG
-    )
-}
-
-// Flag ids of the options that set a field.
-const NO_FTM_PUSH: u8 = 0;
-const NO_ROUTES: u8 = 1;
-const NO_DNS: u8 = 2;
-const USE_SYSLOG: u8 = 3;
-const INSECURE_SSL: u8 = 4;
-const SECLEVEL_1: u8 = 5;
-const PPPD_NO_PEERDNS: u8 = 6;
-
-fn long_options() -> Vec<LongOpt> {
-    use HasArg::{No, Optional, Required};
-    use Kind::{Flag, Short, Zero};
-    let mut v = vec![
-        ("help", No, Short('h')),
-        ("version", No, Zero),
-        ("config", Required, Short('c')),
-        ("pinentry", Required, Zero),
-        ("realm", Required, Zero),
-        ("username", Required, Short('u')),
-        ("password", Required, Short('p')),
-        ("cookie", Required, Zero),
-        ("cookie-on-stdin", No, Zero),
-        ("saml-login", Optional, Zero),
-        ("otp", Required, Short('o')),
-        ("otp-prompt", Required, Zero),
-        ("otp-delay", Required, Zero),
-        ("no-ftm-push", No, Flag(NO_FTM_PUSH)),
-        ("ifname", Required, Zero),
-        ("set-routes", Required, Zero),
-        ("sni", Required, Zero),
-        ("no-routes", No, Flag(NO_ROUTES)),
-        ("half-internet-routes", Required, Zero),
-        ("set-dns", Required, Zero),
-        ("no-dns", No, Flag(NO_DNS)),
-        ("use-syslog", No, Flag(USE_SYSLOG)),
-        ("persistent", Required, Zero),
-        ("ca-file", Required, Zero),
-        ("user-cert", Required, Zero),
-        ("user-key", Required, Zero),
-        ("pem-passphrase", Required, Zero),
-        ("trusted-cert", Required, Zero),
-        ("insecure-ssl", No, Flag(INSECURE_SSL)),
-        ("cipher-list", Required, Zero),
-        ("min-tls", Required, Zero),
-        ("seclevel-1", No, Flag(SECLEVEL_1)),
-        ("pppd-use-peerdns", Required, Zero),
-        ("pppd-no-peerdns", No, Flag(PPPD_NO_PEERDNS)),
-        ("pppd-log", Required, Zero),
-        ("pppd-plugin", Required, Zero),
-        ("pppd-ipparam", Required, Zero),
-        ("pppd-ifname", Required, Zero),
-        ("pppd-call", Required, Zero),
-        ("pppd-accept-remote", Optional, Zero),
-    ];
+        .infer_long_args(true)
+        .arg(
+            Arg::new("version")
+                .long("version")
+                .help("Show version and exit")
+                .action(ArgAction::Version),
+        )
+        .arg(
+            Arg::new("host")
+                .value_name("HOST[:PORT]")
+                .help("VPN gateway, with an optional port (default 443)")
+                .value_parser(value_parser!(OsString)),
+        )
+        .arg(opt("config", "FILE", "Custom configuration file", "General").short('c'))
+        .arg(
+            Arg::new("v")
+                .short('v')
+                .help("Increase verbosity (repeatable)")
+                .help_heading("General")
+                .action(ArgAction::Count),
+        )
+        .arg(
+            Arg::new("q")
+                .short('q')
+                .help("Decrease verbosity (repeatable)")
+                .help_heading("General")
+                .action(ArgAction::Count),
+        )
+        .arg(flag("use-syslog", "Log to syslog instead of the terminal", "General"))
+        .arg(opt("username", "USER", "VPN account username", AUTH).short('u'))
+        .arg(opt("password", "PASS", "VPN account password", AUTH).short('p'))
+        .arg(opt("otp", "OTP", "One-time password", AUTH).short('o'))
+        .arg(opt("otp-prompt", "PROMPT", "Look for an OTP prompt starting with this string", AUTH))
+        .arg(opt("otp-delay", "SECONDS", "Wait this long before sending the OTP", AUTH))
+        .arg(flag("no-ftm-push", "Do not use FTM push even if the server offers it", AUTH))
+        .arg(opt("cookie", "COOKIE", "A valid session cookie (SVPNCOOKIE)", AUTH))
+        .arg(flag("cookie-on-stdin", "Read the session cookie from standard input", AUTH))
+        .arg(opt_value("saml-login", "PORT", "Run an HTTP server for SAML login (default port 8020)", AUTH))
+        .arg(opt("pinentry", "PROGRAM", "Ask this program for secrets instead of the terminal", AUTH))
+        .arg(opt("realm", "REALM", "Authentication realm", AUTH))
+        .arg(opt("ifname", "IFACE", "Bind to this interface", NET))
+        .arg(opt("sni", "NAME", "Server name (SNI) for the TLS handshake, if not the host", NET))
+        .arg(opt("set-routes", "0|1", "Configure routes when the tunnel is up", NET).overrides_with("no-routes"))
+        .arg(flag("no-routes", "Do not configure routes (--set-routes=0)", NET).overrides_with("set-routes"))
+        .arg(opt("half-internet-routes", "0|1", "Add 0.0.0.0/1 and 128.0.0.0/1 instead of replacing the default route", NET))
+        .arg(opt("set-dns", "0|1", "Add the VPN name servers to /etc/resolv.conf", NET).overrides_with("no-dns"))
+        .arg(flag("no-dns", "Do not reconfigure DNS (--set-dns=0)", NET).overrides_with("set-dns"))
+        .arg(opt("persistent", "SECONDS", "Reconnect every SECONDS when the tunnel drops", NET))
+        .arg(opt("ca-file", "FILE", "PEM CA bundle to verify the gateway instead of the system store", TLS))
+        .arg(opt("user-cert", "FILE", "PEM client certificate (or a pkcs11: URI)", TLS))
+        .arg(opt("user-key", "FILE", "PEM client key", TLS))
+        .arg(opt("pem-passphrase", "PASS", "Pass phrase for the PEM key", TLS))
+        .arg(opt("trusted-cert", "DIGEST", "Trust a gateway by its sha256 digest (repeatable)", TLS))
+        .arg(flag("insecure-ssl", "Do not disable insecure TLS protocols/ciphers", TLS))
+        .arg(opt("cipher-list", "CIPHERS", "OpenSSL ciphers to use (TLS 1.2 or lower)", TLS))
+        .arg(opt("min-tls", "VERSION", "Minimum TLS version: 1.0, 1.1, 1.2 or 1.3", TLS))
+        .arg(flag("seclevel-1", "Add @SECLEVEL=1 to the cipher list", TLS))
+        .arg(opt("pppd-use-peerdns", "0|1", "Ask the peer for DNS servers and let pppd rewrite resolv.conf", PPPD).overrides_with("pppd-no-peerdns"))
+        .arg(flag("pppd-no-peerdns", "Same as --pppd-use-peerdns=0", PPPD).overrides_with("pppd-use-peerdns"))
+        .arg(opt("pppd-log", "FILE", "Run pppd in debug mode and log to FILE", PPPD))
+        .arg(opt("pppd-plugin", "FILE", "Use this pppd plugin to configure resolver and routes", PPPD))
+        .arg(opt("pppd-ifname", "NAME", "pppd interface name", PPPD))
+        .arg(opt("pppd-ipparam", "STRING", "Extra parameter for the ip-up/ip-down scripts", PPPD))
+        .arg(opt("pppd-call", "NAME", "Use /etc/ppp/peers/NAME and run pppd with 'call NAME'", PPPD))
+        .arg(opt_value("pppd-accept-remote", "0|1", "Run pppd with ipcp-accept-remote (disable for pppd < 2.5.0)", PPPD));
     if HAVE_RESOLVCONF {
-        v.push(("use-resolvconf", Required, Zero));
+        c = c.arg(opt("use-resolvconf", "0|1", "Use resolvconf to update /etc/resolv.conf if possible", NET));
     }
-    v.into_iter()
-        .map(|(name, has_arg, kind)| LongOpt {
-            name,
-            has_arg,
-            kind,
-        })
-        .collect()
-}
-
-fn set_flag(cfg: &mut Config, id: u8) {
-    match id {
-        NO_FTM_PUSH => cfg.no_ftm_push = 1,
-        NO_ROUTES => cfg.set_routes = 0,
-        NO_DNS => cfg.set_dns = 0,
-        USE_SYSLOG => cfg.use_syslog = 1,
-        INSECURE_SSL => cfg.insecure_ssl = 1,
-        SECLEVEL_1 => cfg.seclevel_1 = 1,
-        PPPD_NO_PEERDNS => cfg.pppd_use_peerdns = 0,
-        _ => {}
-    }
+    c
 }
 
 /// `strdup_with_prefix`.
@@ -162,160 +171,254 @@ enum End {
     UserError(i32),
 }
 
-pub fn run(args: Vec<Vec<u8>>) -> ExitCode {
-    let args: Vec<String> = args.iter().map(|a| encode(a)).collect();
+pub fn run() -> ExitCode {
+    let args: Vec<OsString> = std::env::args_os().collect();
     let end = match parse_and_prepare(&args) {
         Ok(prepared) => session::run(prepared, &TerminalUi as &dyn Ui),
         Err(End::Exit(ret)) => ret,
         Err(End::UserError(ret)) => {
-            eprint!("{}", usage());
+            eprintln!("{}", command().render_usage());
             ret
         }
     };
     ExitCode::from((end & 0xff) as u8)
 }
 
+/// Debug builds (the test suite) can move the config directory; release builds cannot, since
+/// this runs as root.
+fn sysconfdir() -> String {
+    if cfg!(debug_assertions)
+        && let Ok(d) = std::env::var("FRUSTIVPN_SYSCONFDIR")
+    {
+        return d;
+    }
+    SYSCONFDIR.to_string()
+}
+
+/// The values of an option, in the order given.
+fn vals<'a>(m: &'a ArgMatches, id: &str) -> impl Iterator<Item = &'a [u8]> {
+    m.get_many::<OsString>(id).into_iter().flatten().map(|s| s.as_bytes())
+}
+
+/// Hides a `-p`/`--password` value from `ps` in every spelling getopt accepted: `-p X`,
+/// `-pX`, `--password X`, `--password=X` and unambiguous abbreviations of the long name.
+fn scrub_password(args: &[OsString], pw: &[u8]) {
+    let long_of = |a: &[u8]| {
+        a.strip_prefix(b"--")
+            .is_some_and(|n| !n.is_empty() && b"password".starts_with(n))
+    };
+    for (i, a) in args.iter().enumerate() {
+        let a = a.as_bytes();
+        let at = if a.starts_with(b"--") {
+            a.iter().position(|&c| c == b'=').filter(|&e| long_of(&a[..e]) && &a[e + 1..] == pw).map(|e| e + 1)
+        } else if a.starts_with(b"-p") && &a[2..] == pw {
+            Some(2)
+        } else if a == pw && i > 0 && (args[i - 1].as_bytes() == b"-p" || long_of(args[i - 1].as_bytes())) {
+            Some(0)
+        } else {
+            None
+        };
+        if let Some(at) = at {
+            crate::argv::scrub(i, at, pw.len());
+        }
+    }
+}
+
 /// Everything in main.c up to the root check (which is the last step, and returns on failure).
-fn parse_and_prepare(args: &[String]) -> Result<Config, End> {
+fn parse_and_prepare(args: &[OsString]) -> Result<Config, End> {
     let mut ret = 1;
-    let toml_default = format!("{SYSCONFDIR}/frustivpn/config.toml");
-    let mut config_file = if std::path::Path::new(&toml_default).exists() {
-        toml_default
+    let dir = format!("{}/frustivpn", sysconfdir());
+    let toml_default = format!("{dir}/config.toml");
+    let legacy = format!("{dir}/config");
+    // TOML is the default; the legacy `config` is only used when it is the one that exists.
+    let mut config_file = if !std::path::Path::new(&toml_default).exists()
+        && std::path::Path::new(&legacy).exists()
+    {
+        legacy
     } else {
-        format!("{SYSCONFDIR}/frustivpn/config")
+        toml_default
     }
     .into_bytes();
     let mut cfg = Config::with_defaults();
     let mut cli_cfg = Config::default();
-    let long = long_options();
 
     init_logging();
 
-    let mut g = Getopt::new(args, "hvqc:u:p:o:", &long);
-    while let Some(step) = g.next() {
-        match step {
-            Step::Bad => return Err(End::UserError(ret)),
-            Step::Flag(i) => {
-                if let Kind::Flag(id) = long[i].kind {
-                    set_flag(&mut cli_cfg, id);
-                }
+    let m = match command().try_get_matches_from(args) {
+        Ok(m) => m,
+        Err(e) => {
+            let code = if e.use_stderr() { 1 } else { 0 };
+            let _ = e.print();
+            return Err(End::Exit(code));
+        }
+    };
+    for pw in vals(&m, "password") {
+        scrub_password(args, pw);
+    }
+
+    let (v, q) = (m.get_count("v"), m.get_count("q"));
+    for _ in 0..v.saturating_sub(q) {
+        increase_verbosity();
+    }
+    for _ in 0..q.saturating_sub(v) {
+        decrease_verbosity();
+    }
+    let on = |id: &str| m.get_flag(id);
+    if on("no-ftm-push") {
+        cli_cfg.no_ftm_push = 1;
+    }
+    if on("no-routes") {
+        cli_cfg.set_routes = 0;
+    }
+    if on("no-dns") {
+        cli_cfg.set_dns = 0;
+    }
+    if on("use-syslog") {
+        cli_cfg.use_syslog = 1;
+    }
+    if on("insecure-ssl") {
+        cli_cfg.insecure_ssl = 1;
+    }
+    if on("seclevel-1") {
+        cli_cfg.seclevel_1 = 1;
+    }
+    if on("pppd-no-peerdns") {
+        cli_cfg.pppd_use_peerdns = 0;
+    }
+
+    for o in vals(&m, "config") {
+        config_file = o.to_vec();
+    }
+    for o in vals(&m, "username") {
+        cli_cfg.username = cap(o, USERNAME_SIZE);
+    }
+    for o in vals(&m, "password") {
+        cli_cfg.password = cap(o, PASSWORD_SIZE);
+        cli_cfg.password_set = true;
+    }
+    for o in vals(&m, "otp") {
+        cli_cfg.otp = cap(o, OTP_SIZE);
+    }
+    for o in vals(&m, "pppd-use-peerdns") {
+        bool_opt(&mut cli_cfg.pppd_use_peerdns, "pppd-use-peerdns", o);
+    }
+    for o in vals(&m, "pppd-log") {
+        cli_cfg.pppd_log = Some(o.to_vec());
+    }
+    for o in vals(&m, "pppd-plugin") {
+        cli_cfg.pppd_plugin = Some(o.to_vec());
+    }
+    for o in vals(&m, "pppd-ifname") {
+        cli_cfg.pppd_ifname = Some(o.to_vec());
+    }
+    for o in vals(&m, "pppd-ipparam") {
+        cli_cfg.pppd_ipparam = Some(o.to_vec());
+    }
+    for o in vals(&m, "pppd-call") {
+        cli_cfg.pppd_call = Some(o.to_vec());
+    }
+    for occ in m.get_occurrences::<OsString>("pppd-accept-remote").into_iter().flatten() {
+        match occ.map(|s| s.as_bytes()).next() {
+            Some(o) => match tob(o) {
+                v if v < 0 => log_warn!("Bad pppd-accept-remote option: \"{}\"\n", B(o)),
+                v => cli_cfg.pppd_accept_remote = v,
+            },
+            None => cli_cfg.pppd_accept_remote = 1,
+        }
+    }
+    if HAVE_RESOLVCONF {
+        for o in vals(&m, "use-resolvconf") {
+            bool_opt(&mut cli_cfg.use_resolvconf, "use-resolvconf", o);
+        }
+    }
+    for o in vals(&m, "ca-file") {
+        cli_cfg.ca_file = Some(o.to_vec());
+    }
+    for o in vals(&m, "user-cert") {
+        cli_cfg.user_cert = Some(o.to_vec());
+    }
+    for o in vals(&m, "user-key") {
+        cli_cfg.user_key = Some(o.to_vec());
+    }
+    for o in vals(&m, "pem-passphrase") {
+        cli_cfg.pem_passphrase = cap(o, PEM_PASSPHRASE_SIZE);
+        cli_cfg.pem_passphrase_set = true;
+    }
+    for o in vals(&m, "pinentry") {
+        cli_cfg.pinentry = Some(o.to_vec());
+    }
+    for o in vals(&m, "realm") {
+        cli_cfg.realm = cap(o, REALM_SIZE);
+    }
+    for o in vals(&m, "trusted-cert") {
+        cli_cfg.add_trusted_cert(o);
+    }
+    for o in vals(&m, "cipher-list") {
+        cli_cfg.cipher_list = Some(o.to_vec());
+    }
+    for o in vals(&m, "min-tls") {
+        match frustivpn_config::parse_min_tls(Some(o)) {
+            -1 => log_warn!("Bad min-tls option: \"{}\"\n", B(o)),
+            v => cli_cfg.min_tls = v,
+        }
+    }
+    for o in vals(&m, "otp-prompt") {
+        cli_cfg.otp_prompt = Some(o.to_vec());
+    }
+    for o in vals(&m, "ifname") {
+        cli_cfg.iface_name = cap(o, IF_NAMESIZE - 1);
+    }
+    for o in vals(&m, "sni") {
+        cli_cfg.sni = cap(o, GATEWAY_HOST_SIZE);
+    }
+    for o in vals(&m, "set-routes") {
+        bool_opt(&mut cli_cfg.set_routes, "set-routes", o);
+    }
+    for o in vals(&m, "half-internet-routes") {
+        bool_opt(&mut cli_cfg.half_internet_routes, "half-internet-routes", o);
+    }
+    for o in vals(&m, "otp-delay") {
+        match strtol0(o) {
+            v if !(0..=i64::from(u32::MAX)).contains(&v) => {
+                log_warn!("Bad otp-delay option: \"{}\"\n", B(o))
             }
-            Step::Long(i, optarg) => {
-                // INFALLIBLE: the parser gives an argument to every option that requires one;
-                // optional ones are handled below.
-                let ob = optarg.as_deref().map(decode).unwrap_or_default();
-                let o = &ob[..];
-                match long[i].name {
-                    "version" => {
-                        println!("{VERSION}");
-                        if REVISION[1..] != *VERSION {
-                            log_debug!("Revision {REVISION}\n");
-                        }
-                        return Err(End::Exit(0));
-                    }
-                    "pppd-use-peerdns" => {
-                        bool_opt(&mut cli_cfg.pppd_use_peerdns, "pppd-use-peerdns", o)
-                    }
-                    "pppd-log" => cli_cfg.pppd_log = Some(o.to_vec()),
-                    "pppd-plugin" => cli_cfg.pppd_plugin = Some(o.to_vec()),
-                    "pppd-ifname" => cli_cfg.pppd_ifname = Some(o.to_vec()),
-                    "pppd-ipparam" => cli_cfg.pppd_ipparam = Some(o.to_vec()),
-                    "pppd-call" => cli_cfg.pppd_call = Some(o.to_vec()),
-                    "pppd-accept-remote" => match &optarg {
-                        Some(_) => match tob(o) {
-                            v if v < 0 => {
-                                log_warn!("Bad pppd-accept-remote option: \"{}\"\n", B(o))
-                            }
-                            v => cli_cfg.pppd_accept_remote = v,
-                        },
-                        None => cli_cfg.pppd_accept_remote = 1,
-                    },
-                    "use-resolvconf" => bool_opt(&mut cli_cfg.use_resolvconf, "use-resolvconf", o),
-                    "ca-file" => cli_cfg.ca_file = Some(o.to_vec()),
-                    "user-cert" => cli_cfg.user_cert = Some(o.to_vec()),
-                    "user-key" => cli_cfg.user_key = Some(o.to_vec()),
-                    "pem-passphrase" => {
-                        cli_cfg.pem_passphrase = cap(o, PEM_PASSPHRASE_SIZE);
-                        cli_cfg.pem_passphrase_set = true;
-                    }
-                    "pinentry" => cli_cfg.pinentry = Some(o.to_vec()),
-                    "realm" => cli_cfg.realm = cap(o, REALM_SIZE),
-                    "trusted-cert" => cli_cfg.add_trusted_cert(o),
-                    "cipher-list" => cli_cfg.cipher_list = Some(o.to_vec()),
-                    "min-tls" => match frustivpn_config::parse_min_tls(Some(o)) {
-                        -1 => log_warn!("Bad min-tls option: \"{}\"\n", B(o)),
-                        v => cli_cfg.min_tls = v,
-                    },
-                    "otp-prompt" => cli_cfg.otp_prompt = Some(o.to_vec()),
-                    "ifname" => cli_cfg.iface_name = cap(o, IF_NAMESIZE - 1),
-                    "sni" => cli_cfg.sni = cap(o, GATEWAY_HOST_SIZE),
-                    "set-routes" => bool_opt(&mut cli_cfg.set_routes, "set-routes", o),
-                    "half-internet-routes" => {
-                        bool_opt(&mut cli_cfg.half_internet_routes, "half-internet-routes", o)
-                    }
-                    "otp-delay" => match strtol0(o) {
-                        v if !(0..=i64::from(u32::MAX)).contains(&v) => {
-                            log_warn!("Bad otp-delay option: \"{}\"\n", B(o))
-                        }
-                        v => cli_cfg.otp_delay = v as u32,
-                    },
-                    "persistent" => match strtol0(o) {
-                        v if !(0..=i64::from(u32::MAX)).contains(&v) => {
-                            log_warn!("Bad persistent option: \"{}\"\n", B(o))
-                        }
-                        v => cli_cfg.persistent = v as u32,
-                    },
-                    "set-dns" => bool_opt(&mut cli_cfg.set_dns, "set-dns", o),
-                    "cookie" => cli_cfg.cookie = Some(with_cookie_prefix(o)),
-                    "cookie-on-stdin" => match read_from_stdin(COOKIE_SIZE) {
-                        None => log_error!("Could not read the cookie from stdin\n"),
-                        Some(c) => cli_cfg.cookie = Some(with_cookie_prefix(&c)),
-                    },
-                    "saml-login" => {
-                        let port = optarg.as_ref().map_or(8020, |_| strtol0(o));
-                        if !(0..=65535).contains(&port) {
-                            log_warn!(
-                                "Invalid saml listen port: {}! Default port is 8020 \n",
-                                B(o)
-                            );
-                        } else {
-                            cli_cfg.saml_port = port as u16;
-                        }
-                    }
-                    _ => return Err(End::UserError(ret)),
-                }
+            v => cli_cfg.otp_delay = v as u32,
+        }
+    }
+    for o in vals(&m, "persistent") {
+        match strtol0(o) {
+            v if !(0..=i64::from(u32::MAX)).contains(&v) => {
+                log_warn!("Bad persistent option: \"{}\"\n", B(o))
             }
-            Step::Opt(c, optarg) => {
-                let ob = optarg.as_deref().map(decode).unwrap_or_default();
-                let o = &ob[..];
-                match c {
-                    'h' => {
-                        print!("{}", help());
-                        return Err(End::Exit(0));
-                    }
-                    'v' => increase_verbosity(),
-                    'q' => decrease_verbosity(),
-                    'c' => config_file = o.to_vec(),
-                    'u' => cli_cfg.username = cap(o, USERNAME_SIZE),
-                    'p' => {
-                        cli_cfg.password = cap(o, PASSWORD_SIZE);
-                        cli_cfg.password_set = true;
-                        // The C overwrites the argument with '*' so `ps` cannot show it.
-                        if let Some((idx, at)) = g.optarg_at {
-                            crate::argv::scrub(idx, decode(&args[idx][..at]).len(), o.len());
-                        }
-                    }
-                    'o' => cli_cfg.otp = cap(o, OTP_SIZE),
-                    _ => return Err(End::UserError(ret)),
-                }
-            }
+            v => cli_cfg.persistent = v as u32,
+        }
+    }
+    for o in vals(&m, "set-dns") {
+        bool_opt(&mut cli_cfg.set_dns, "set-dns", o);
+    }
+    for o in vals(&m, "cookie") {
+        cli_cfg.cookie = Some(with_cookie_prefix(o));
+    }
+    if on("cookie-on-stdin") {
+        match read_from_stdin(COOKIE_SIZE) {
+            None => log_error!("Could not read the cookie from stdin\n"),
+            Some(c) => cli_cfg.cookie = Some(with_cookie_prefix(&c)),
+        }
+    }
+    for occ in m.get_occurrences::<OsString>("saml-login").into_iter().flatten() {
+        let given = occ.map(|s| s.as_bytes()).next();
+        let port = given.map_or(8020, strtol0);
+        if !(0..=65535).contains(&port) {
+            log_warn!(
+                "Invalid saml listen port: {}! Default port is 8020 \n",
+                B(given.unwrap_or_default())
+            );
+        } else {
+            cli_cfg.saml_port = port as u16;
         }
     }
 
-    let operands = g.operands();
-    if operands.len() > 1 {
-        return Err(End::UserError(ret));
-    }
+    let operand = m.get_one::<OsString>("host").map(|h| h.as_bytes().to_vec());
 
     if !cli_cfg.password.is_empty() {
         log_warn!(
@@ -374,8 +477,7 @@ fn parse_and_prepare(args: &[String]) -> Result<Config, End> {
     }
 
     // Read host and port from the command line
-    if let Some(host) = operands.first() {
-        let host = decode(host);
+    if let Some(host) = &operand {
         let mut host = &host[..];
         if let Some(i) = host.iter().position(|&c| c == b':') {
             let (h, port_str) = (&host[..i], &host[i + 1..]);
