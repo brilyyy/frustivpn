@@ -1,0 +1,15 @@
+{
+  "unit": "reference/src/config.c",
+  "files": 1,
+  "fingerprint": "802e224c1a9f2beb",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 465,
+  "cases_hash": "e5ef0948cd4cb3ba",
+  "generated": 465,
+  "dropped": 0,
+  "inapplicable": 0
+}

@@ -1,0 +1,110 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "reference/src/hdlc.c",
+  "language": "c",
+  "kind": "c-abi",
+  "crate_name": "hdlc-rs",
+  "exports": [
+    {
+      "name": "hdlc_encode",
+      "file": "reference/src/hdlc.c",
+      "line": 123,
+      "params": [
+        {
+          "name": "frame",
+          "ts_type": "buffer",
+          "optional": false,
+          "rest": false,
+          "native_type": "uint8_t*"
+        },
+        {
+          "name": "frmsize",
+          "ts_type": "len:0",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        },
+        {
+          "name": "packet",
+          "ts_type": "bytes",
+          "optional": false,
+          "rest": false,
+          "native_type": "const uint8_t*"
+        },
+        {
+          "name": "pktsize",
+          "ts_type": "len:2",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "ssize_t",
+      "prototype": "ssize_t hdlc_encode(uint8_t *frame, size_t frmsize, const uint8_t *packet, size_t pktsize)"
+    },
+    {
+      "name": "hdlc_decode",
+      "file": "reference/src/hdlc.c",
+      "line": 241,
+      "params": [
+        {
+          "name": "frame",
+          "ts_type": "bytes",
+          "optional": false,
+          "rest": false,
+          "native_type": "const uint8_t*"
+        },
+        {
+          "name": "frmsize",
+          "ts_type": "len:0",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        },
+        {
+          "name": "packet",
+          "ts_type": "buffer",
+          "optional": false,
+          "rest": false,
+          "native_type": "uint8_t*"
+        },
+        {
+          "name": "pktsize",
+          "ts_type": "len:2",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "ssize_t",
+      "prototype": "ssize_t hdlc_decode(const uint8_t *frame, size_t frmsize, uint8_t *packet, size_t pktsize)"
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "init_hdlc",
+      "file": "reference/src/hdlc.c",
+      "line": 106,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "hdlc_find_frame",
+      "file": "reference/src/hdlc.c",
+      "line": 197,
+      "reason": "passes a pointer (`off_t*`): ownership must be designed"
+    }
+  ],
+  "end_state": "scaffold"
+}
