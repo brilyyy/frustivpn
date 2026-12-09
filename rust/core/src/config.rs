@@ -4,6 +4,7 @@
 use std::io::BufRead;
 use std::net::Ipv4Addr;
 
+use crate::log::B;
 use crate::{log_error, log_warn};
 use config_rs::port::{parse_min_tls, strtob};
 
@@ -20,9 +21,9 @@ pub const TLS1_2_VERSION: i32 = 0x0303;
 /// HAVE_RESOLVCONF of the C build.
 pub const HAVE_RESOLVCONF: bool = cfg!(target_os = "linux");
 
-/// Truncates like `strncpy(dst, src, n)` into a `char[n + 1]`; invalid UTF-8 becomes U+FFFD.
-pub fn cap(val: &[u8], n: usize) -> String {
-    String::from_utf8_lossy(&val[..val.len().min(n)]).into_owned()
+/// Truncates like `strncpy(dst, src, n)` into a `char[n + 1]`; bytes are kept as they are.
+pub fn cap(val: &[u8], n: usize) -> Vec<u8> {
+    val[..val.len().min(n)].to_vec()
 }
 
 /// `strerror(errno)` text.
@@ -35,23 +36,23 @@ pub fn strerror(errno: i32) -> String {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
-    pub gateway_host: String,
+    pub gateway_host: Vec<u8>,
     pub gateway_ip: Ipv4Addr,
     pub gateway_port: u16,
-    pub username: String,
-    pub password: String,
+    pub username: Vec<u8>,
+    pub password: Vec<u8>,
     pub password_set: bool,
-    pub otp: String,
-    pub cookie: Option<String>,
+    pub otp: Vec<u8>,
+    pub cookie: Option<Vec<u8>>,
     pub saml_port: u16,
-    pub saml_session_id: String,
-    pub otp_prompt: Option<String>,
+    pub saml_session_id: Vec<u8>,
+    pub otp_prompt: Option<Vec<u8>>,
     pub otp_delay: u32,
     pub no_ftm_push: i32,
-    pub pinentry: Option<String>,
-    pub iface_name: String,
-    pub realm: String,
-    pub sni: String,
+    pub pinentry: Option<Vec<u8>>,
+    pub iface_name: Vec<u8>,
+    pub realm: Vec<u8>,
+    pub sni: Vec<u8>,
     pub set_routes: i32,
     pub set_dns: i32,
     pub pppd_use_peerdns: i32,
@@ -59,51 +60,51 @@ pub struct Config {
     pub use_resolvconf: i32,
     pub half_internet_routes: i32,
     pub persistent: u32,
-    pub pppd_log: Option<String>,
-    pub pppd_plugin: Option<String>,
-    pub pppd_ipparam: Option<String>,
-    pub pppd_ifname: Option<String>,
-    pub pppd_call: Option<String>,
+    pub pppd_log: Option<Vec<u8>>,
+    pub pppd_plugin: Option<Vec<u8>>,
+    pub pppd_ipparam: Option<Vec<u8>>,
+    pub pppd_ifname: Option<Vec<u8>>,
+    pub pppd_call: Option<Vec<u8>>,
     pub pppd_accept_remote: i32,
     /// Only for HAVE_USR_SBIN_PPP builds; always None here.
-    pub ppp_system: Option<String>,
-    pub ca_file: Option<String>,
-    pub user_cert: Option<String>,
-    pub user_key: Option<String>,
-    pub pem_passphrase: String,
+    pub ppp_system: Option<Vec<u8>>,
+    pub ca_file: Option<Vec<u8>>,
+    pub user_cert: Option<Vec<u8>>,
+    pub user_key: Option<Vec<u8>>,
+    pub pem_passphrase: Vec<u8>,
     pub pem_passphrase_set: bool,
     pub insecure_ssl: i32,
     pub min_tls: i32,
     pub seclevel_1: i32,
-    pub cipher_list: Option<String>,
-    pub cert_whitelist: Vec<String>,
+    pub cipher_list: Option<Vec<u8>>,
+    pub cert_whitelist: Vec<Vec<u8>>,
     pub use_engine: i32,
-    pub user_agent: Option<String>,
-    pub hostcheck: Option<String>,
-    pub check_virtual_desktop: Option<String>,
+    pub user_agent: Option<Vec<u8>>,
+    pub hostcheck: Option<Vec<u8>>,
+    pub check_virtual_desktop: Option<Vec<u8>>,
 }
 
 /// `invalid_cfg`: every "unset" marker of the C.
 impl Default for Config {
     fn default() -> Self {
         Config {
-            gateway_host: String::new(),
+            gateway_host: Vec::new(),
             gateway_ip: Ipv4Addr::UNSPECIFIED,
             gateway_port: 0,
-            username: String::new(),
-            password: String::new(),
+            username: Vec::new(),
+            password: Vec::new(),
             password_set: false,
-            otp: String::new(),
+            otp: Vec::new(),
             cookie: None,
             saml_port: 0,
-            saml_session_id: String::new(),
+            saml_session_id: Vec::new(),
             otp_prompt: None,
             otp_delay: u32::MAX,
             no_ftm_push: -1,
             pinentry: None,
-            iface_name: String::new(),
-            realm: String::new(),
-            sni: String::new(),
+            iface_name: Vec::new(),
+            realm: Vec::new(),
+            sni: Vec::new(),
             set_routes: -1,
             set_dns: -1,
             pppd_use_peerdns: -1,
@@ -121,7 +122,7 @@ impl Default for Config {
             ca_file: None,
             user_cert: None,
             user_key: None,
-            pem_passphrase: String::new(),
+            pem_passphrase: Vec::new(),
             pem_passphrase_set: false,
             insecure_ssl: -1,
             min_tls: -1,
@@ -160,9 +161,8 @@ impl Config {
     }
 
     /// `add_trusted_cert`: the C only fails when malloc does.
-    pub fn add_trusted_cert(&mut self, digest: &str) {
-        self.cert_whitelist
-            .push(cap(digest.as_bytes(), SHA256STRLEN - 1));
+    pub fn add_trusted_cert(&mut self, digest: &[u8]) {
+        self.cert_whitelist.push(cap(digest, SHA256STRLEN - 1));
     }
 
     /// `merge_config(dest = self, source)`: set fields of `src` replace those of `self`.
@@ -191,7 +191,7 @@ impl Config {
         i!(pppd_accept_remote);
         o!(ppp_system, ca_file);
         if let Some(c) = &src.user_cert {
-            if c.starts_with("pkcs11:") {
+            if c.starts_with(b"pkcs11:") {
                 self.use_engine = 1;
             }
             self.user_cert = Some(c.clone());
@@ -298,14 +298,12 @@ fn strip(s: &[u8]) -> &[u8] {
     &s[..end]
 }
 
-fn st(v: &[u8]) -> String {
-    String::from_utf8_lossy(v).into_owned()
-}
-
 /// `load_config`: reads `filename` into `cfg`. `Err` is the errno (C returns `-errno`).
 /// A bad key ends the load early and still returns `Ok`, as in the C.
-pub fn load_config(cfg: &mut Config, filename: &str) -> Result<(), i32> {
-    let file = std::fs::File::open(filename).map_err(|e| e.raw_os_error().unwrap_or(libc::EIO))?;
+pub fn load_config(cfg: &mut Config, filename: &[u8]) -> Result<(), i32> {
+    use std::os::unix::ffi::OsStrExt;
+    let file = std::fs::File::open(std::ffi::OsStr::from_bytes(filename))
+        .map_err(|e| e.raw_os_error().unwrap_or(libc::EIO))?;
     let mut reader = std::io::BufReader::new(file);
     let mut raw = Vec::new();
     loop {
@@ -324,7 +322,7 @@ pub fn load_config(cfg: &mut Config, filename: &str) -> Result<(), i32> {
             continue;
         }
         let Some(eq) = line.iter().position(|&c| c == b'=') else {
-            log_warn!("Bad line in configuration file: \"{}\".\n", st(line));
+            log_warn!("Bad line in configuration file: \"{}\".\n", B(line));
             continue;
         };
         let key = strip(&line[..eq]);
@@ -337,12 +335,12 @@ pub fn load_config(cfg: &mut Config, filename: &str) -> Result<(), i32> {
 
 /// One `key = value` line. `false` means the C did `goto err_free` (stop reading).
 fn apply(cfg: &mut Config, key: &[u8], val: &[u8]) -> bool {
-    let sval = st(val);
+    let sval = val.to_vec();
     macro_rules! bool_opt {
         ($f:ident, $name:expr) => {{
             let v = tob(val);
             if v < 0 {
-                log_warn!("Bad {} in configuration file: \"{}\".\n", $name, sval);
+                log_warn!("Bad {} in configuration file: \"{}\".\n", $name, B(&sval));
             } else {
                 cfg.$f = v;
             }
@@ -370,14 +368,14 @@ fn apply(cfg: &mut Config, key: &[u8], val: &[u8]) -> bool {
             if d < 0 || d > i64::from(u32::MAX) {
                 log_warn!(
                     "Bad value for otp-delay in configuration file: \"{}\".\n",
-                    sval
+                    B(&sval)
                 );
             } else {
                 cfg.otp_delay = d as u32;
             }
         }
         b"cookie" | b"cookie-on-stdin" => {
-            log_warn!("Ignoring option \"{}\" in the config file.\n", st(key));
+            log_warn!("Ignoring option \"{}\" in the config file.\n", B(key));
         }
         b"no-ftm-push" => bool_opt!(no_ftm_push, "no-ftm-push"),
         b"pinentry" => cfg.pinentry = Some(sval),
@@ -391,7 +389,7 @@ fn apply(cfg: &mut Config, key: &[u8], val: &[u8]) -> bool {
             if p > u64::from(u32::MAX) {
                 log_warn!(
                     "Bad value for persistent in configuration file: \"{}\".\n",
-                    sval
+                    B(&sval)
                 );
             } else {
                 cfg.persistent = p as u32;
@@ -404,25 +402,25 @@ fn apply(cfg: &mut Config, key: &[u8], val: &[u8]) -> bool {
         b"pppd-ifname" => cfg.pppd_ifname = Some(sval),
         b"pppd-call" => cfg.pppd_call = Some(sval),
         b"pppd-accept-remote" => bool_opt!(pppd_accept_remote, "pppd-accept-remote"),
-        b"ppp-system" => log_warn!("Ignoring option \"{}\" in the config file.\n", st(key)),
+        b"ppp-system" => log_warn!("Ignoring option \"{}\" in the config file.\n", B(key)),
         b"use-resolvconf" if HAVE_RESOLVCONF => {
             let v = tob(val);
             if v < 0 {
                 log_warn!(
                     "Bad value for use-resolvconf in configuration file: \"{}\".\n",
-                    sval
+                    B(&sval)
                 );
             } else {
                 cfg.use_resolvconf = v;
             }
         }
-        b"use-resolvconf" => log_warn!("Ignoring option \"{}\" in the config file.\n", st(key)),
+        b"use-resolvconf" => log_warn!("Ignoring option \"{}\" in the config file.\n", B(key)),
         b"use-syslog" => bool_opt!(use_syslog, "use-syslog"),
         b"trusted-cert" => {
             if val.len() != SHA256STRLEN - 1 {
                 log_warn!(
                     "Bad certificate sha256 digest in configuration file: \"{}\".\n",
-                    sval
+                    B(&sval)
                 );
             } else {
                 cfg.add_trusted_cert(&sval);
@@ -438,7 +436,7 @@ fn apply(cfg: &mut Config, key: &[u8], val: &[u8]) -> bool {
         b"saml-login" => {
             let port = strtol0(val);
             if !(1..=65535).contains(&port) {
-                log_error!("Bad SAML listen port: \"{}\".\n", sval);
+                log_error!("Bad SAML listen port: \"{}\".\n", B(&sval));
                 return false;
             }
             cfg.saml_port = port as u16;
@@ -453,7 +451,7 @@ fn apply(cfg: &mut Config, key: &[u8], val: &[u8]) -> bool {
         b"min-tls" => {
             let v = parse_min_tls(Some(val));
             if v == -1 {
-                log_warn!("Bad min-tls in configuration file: \"{}\".\n", sval);
+                log_warn!("Bad min-tls in configuration file: \"{}\".\n", B(&sval));
             } else {
                 cfg.min_tls = v;
             }
@@ -463,7 +461,7 @@ fn apply(cfg: &mut Config, key: &[u8], val: &[u8]) -> bool {
         b"hostcheck" => cfg.hostcheck = Some(sval),
         b"check-virtual-desktop" => cfg.check_virtual_desktop = Some(sval),
         _ => {
-            log_warn!("Bad key in configuration file: \"{}\".\n", st(key));
+            log_warn!("Bad key in configuration file: \"{}\".\n", B(key));
             return false;
         }
     }
@@ -475,13 +473,14 @@ impl crate::saml::SamlConfig for Config {
         self.saml_port
     }
     fn gateway_host(&self) -> &str {
-        &self.gateway_host
+        // shortcut: the saml module wants &str; a non-UTF-8 host gives "". Make it take bytes.
+        std::str::from_utf8(&self.gateway_host).unwrap_or("")
     }
     fn gateway_port(&self) -> u16 {
         self.gateway_port
     }
     fn realm(&self) -> &str {
-        &self.realm
+        std::str::from_utf8(&self.realm).unwrap_or("")
     }
 }
 
@@ -510,34 +509,52 @@ mod tests {
     #[test]
     fn merge_overrides_only_set_fields() {
         let mut dst = Config::with_defaults();
-        dst.username = "a".into();
+        dst.username = b"a".to_vec();
         let src = Config {
             set_dns: 0,
-            cert_whitelist: vec!["x".into()],
+            cert_whitelist: vec![b"x".to_vec()],
             ..Config::default()
         };
         dst.merge(src);
         assert_eq!(
-            (dst.username.as_str(), dst.set_dns, dst.set_routes),
-            ("a", 0, 1)
+            (&dst.username[..], dst.set_dns, dst.set_routes),
+            (&b"a"[..], 0, 1)
         );
-        assert_eq!(dst.cert_whitelist, ["x"]);
+        assert_eq!(dst.cert_whitelist, [b"x".to_vec()]);
+    }
+
+    fn temp(name: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!("ofv-{name}-{}", std::process::id()))
     }
 
     #[test]
     fn load_stops_at_bad_key() {
-        let dir = std::env::temp_dir().join(format!("ofv-cfg-{}", std::process::id()));
-        std::fs::write(&dir, "host = gw\nport=8443\nbogus=1\nusername=late\n").unwrap();
+        let f = temp("badkey");
+        std::fs::write(&f, "host = gw\nport=8443\nbogus=1\nusername=late\n").unwrap();
         let mut c = Config::with_defaults();
-        assert_eq!(load_config(&mut c, dir.to_str().unwrap()), Ok(()));
+        let name = f.to_str().unwrap().as_bytes();
+        assert_eq!(load_config(&mut c, name), Ok(()));
         assert_eq!(
-            (c.gateway_host.as_str(), c.gateway_port, c.username.as_str()),
-            ("gw", 8443, "")
+            (&c.gateway_host[..], c.gateway_port, &c.username[..]),
+            (&b"gw"[..], 8443, &b""[..])
         );
-        std::fs::remove_file(&dir).unwrap();
-        assert_eq!(
-            load_config(&mut c, dir.to_str().unwrap()),
-            Err(libc::ENOENT)
-        );
+        std::fs::remove_file(&f).unwrap();
+        assert_eq!(load_config(&mut c, name), Err(libc::ENOENT));
+    }
+
+    #[test]
+    fn non_utf8_values_keep_their_bytes() {
+        let f = temp("latin1");
+        let mut text =
+            b"username = us\xe9r\npassword = p\xe9ss\xff\nuser-agent = \xc0UA\n".to_vec();
+        text.extend_from_slice(b"pppd-ipparam = \x80\n");
+        std::fs::write(&f, text).unwrap();
+        let mut c = Config::with_defaults();
+        assert_eq!(load_config(&mut c, f.to_str().unwrap().as_bytes()), Ok(()));
+        std::fs::remove_file(&f).unwrap();
+        assert_eq!(c.username, b"us\xe9r");
+        assert_eq!(c.password, b"p\xe9ss\xff");
+        assert_eq!(c.user_agent.as_deref(), Some(&b"\xc0UA"[..]));
+        assert_eq!(c.pppd_ipparam.as_deref(), Some(&b"\x80"[..]));
     }
 }

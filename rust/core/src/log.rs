@@ -60,10 +60,60 @@ pub fn decrease_verbosity() {
     }
 }
 
-fn syslog(prio: i32, msg: &str) {
+/// Raw bytes inside formatted text: bytes that are not UTF-8 travel as private-use characters
+/// U+10F880..U+10F8FF (plane 16) and `decode` turns them back, so no byte is ever replaced.
+const RAW_BASE: u32 = 0x10F800;
+
+pub fn encode(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len());
+    let mut rest = bytes;
+    while !rest.is_empty() {
+        match std::str::from_utf8(rest) {
+            Ok(s) => {
+                out.push_str(s);
+                break;
+            }
+            Err(e) => {
+                let (ok, bad) = rest.split_at(e.valid_up_to());
+                // INFALLIBLE: `ok` was validated by from_utf8.
+                out.push_str(std::str::from_utf8(ok).unwrap());
+                let n = e.error_len().unwrap_or(bad.len());
+                out.extend(
+                    bad[..n]
+                        .iter()
+                        .map(|&b| char::from_u32(RAW_BASE + u32::from(b)).unwrap_or('?')),
+                );
+                rest = &bad[n..];
+            }
+        }
+    }
+    out
+}
+
+pub fn decode(text: &str) -> Vec<u8> {
+    let mut out = Vec::with_capacity(text.len());
+    for c in text.chars() {
+        match c as u32 {
+            u @ 0x10F880..=0x10F8FF => out.push((u - RAW_BASE) as u8),
+            _ => out.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes()),
+        }
+    }
+    out
+}
+
+/// Display for bytes that may not be UTF-8: `log_*!("{}", B(&bytes))` prints them unchanged.
+pub struct B<'a>(pub &'a [u8]);
+
+impl fmt::Display for B<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&encode(self.0))
+    }
+}
+
+fn syslog(prio: i32, msg: &[u8]) {
     // vsyslog stops at a NUL, so does this.
-    let end = msg.find('\0').unwrap_or(msg.len());
-    let c = CString::new(&msg.as_bytes()[..end]).unwrap_or_default();
+    let end = msg.iter().position(|&b| b == 0).unwrap_or(msg.len());
+    let c = CString::new(&msg[..end]).unwrap_or_default();
     // SAFETY: both pointers are valid NUL-terminated strings; the message goes through "%s".
     unsafe { libc::syslog(prio, c"%s".as_ptr(), c.as_ptr()) };
 }
@@ -77,14 +127,14 @@ pub fn do_log(verbosity: i32, args: fmt::Arguments) {
     };
     let (prefix, color, prio) = PARAMS[verbosity as usize];
     if DO_SYSLOG.load(Relaxed) {
-        syslog(prio, &fmt::format(args));
+        syslog(prio, &decode(&fmt::format(args)));
         return;
     }
     let tty = IS_A_TTY.load(Relaxed);
     let mut out = std::io::stdout().lock();
     // A closed stdout is ignored, as printf ignores it in C.
     let _ = write!(out, "{}{prefix}", if tty { color } else { "" });
-    let _ = out.write_fmt(args);
+    let _ = out.write_all(&decode(&fmt::format(args)));
     if tty {
         let _ = out.write_all(b"\x1b[0;0m");
     }
@@ -107,7 +157,7 @@ pub fn format_packet(prefix: &str, packet: &[u8]) -> String {
 pub fn do_log_packet(prefix: &str, packet: &[u8]) {
     let s = format_packet(prefix, packet);
     if DO_SYSLOG.load(Relaxed) {
-        syslog(libc::LOG_DEBUG, &s);
+        syslog(libc::LOG_DEBUG, s.as_bytes());
     } else {
         // puts: the text plus one more newline.
         let mut out = std::io::stdout().lock();

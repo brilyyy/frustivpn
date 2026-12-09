@@ -137,11 +137,14 @@ name = "fortivpn-core"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "foreign-types",
  "hdlc-rs",
  "libc",
  "openssl",
+ "openssl-sys",
  "saml-rs",
  "userinput-rs",
+ "xml-rs",
 ]
 
 [[package]]
@@ -300,3 +303,7 @@ checksum = "eed2df9f5f458664c87437f6758f0d93085b06433bf66b2b84c23c19f3d2012c"
 dependencies = [
  "windows-link",
 ]
+
+[[package]]
+name = "xml-rs"
+version = "0.1.0"

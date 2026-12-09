@@ -1,3 +1,4 @@
+mod argv;
 mod cli;
 mod getopt;
 mod original;

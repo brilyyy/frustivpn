@@ -8,7 +8,9 @@ use fortivpn_core::config::{
     COOKIE_SIZE, Config, GATEWAY_HOST_SIZE, HAVE_RESOLVCONF, IF_NAMESIZE, OTP_SIZE, PASSWORD_SIZE,
     PEM_PASSPHRASE_SIZE, REALM_SIZE, USERNAME_SIZE, cap, load_config, strerror, strtol0,
 };
-use fortivpn_core::log::{decrease_verbosity, increase_verbosity, init_logging, set_syslog};
+use fortivpn_core::log::{
+    B, decode, decrease_verbosity, encode, increase_verbosity, init_logging, set_syslog,
+};
 use fortivpn_core::userinput::{TerminalUi, Ui, read_from_stdin};
 use fortivpn_core::{log_debug, log_debug_all, log_error, log_warn};
 
@@ -133,23 +135,23 @@ fn set_flag(cfg: &mut Config, id: u8) {
 }
 
 /// `strdup_with_prefix`.
-fn with_cookie_prefix(input: &str) -> String {
-    const PREFIX: &str = "SVPNCOOKIE=";
+fn with_cookie_prefix(input: &[u8]) -> Vec<u8> {
+    const PREFIX: &[u8] = b"SVPNCOOKIE=";
     if input.starts_with(PREFIX) {
-        input.to_string()
+        input.to_vec()
     } else {
-        format!("{PREFIX}{input}")
+        [PREFIX, input].concat()
     }
 }
 
-fn tob(s: &str) -> i32 {
-    config_rs::port::strtob(Some(s.as_bytes()))
+fn tob(s: &[u8]) -> i32 {
+    config_rs::port::strtob(Some(s))
 }
 
 /// A boolean option: warns and keeps the old value when the text is not one.
-fn bool_opt(slot: &mut i32, name: &str, optarg: &str) {
+fn bool_opt(slot: &mut i32, name: &str, optarg: &[u8]) {
     match tob(optarg) {
-        v if v < 0 => log_warn!("Bad {name} option: \"{optarg}\"\n"),
+        v if v < 0 => log_warn!("Bad {name} option: \"{}\"\n", B(optarg)),
         v => *slot = v,
     }
 }
@@ -160,7 +162,8 @@ enum End {
     UserError(i32),
 }
 
-pub fn run(args: Vec<String>) -> ExitCode {
+pub fn run(args: Vec<Vec<u8>>) -> ExitCode {
+    let args: Vec<String> = args.iter().map(|a| encode(a)).collect();
     let end = match parse_and_prepare(&args) {
         Ok(prepared) => session::run(prepared, &TerminalUi as &dyn Ui),
         Err(End::Exit(ret)) => ret,
@@ -175,7 +178,7 @@ pub fn run(args: Vec<String>) -> ExitCode {
 /// Everything in main.c up to the root check (which is the last step, and returns on failure).
 fn parse_and_prepare(args: &[String]) -> Result<Config, End> {
     let mut ret = 1;
-    let mut config_file = format!("{SYSCONFDIR}/openfortivpn/config");
+    let mut config_file = format!("{SYSCONFDIR}/openfortivpn/config").into_bytes();
     let mut cfg = Config::with_defaults();
     let mut cli_cfg = Config::default();
     let long = long_options();
@@ -194,7 +197,8 @@ fn parse_and_prepare(args: &[String]) -> Result<Config, End> {
             Step::Long(i, optarg) => {
                 // INFALLIBLE: the parser gives an argument to every option that requires one;
                 // optional ones are handled below.
-                let o = optarg.as_deref().unwrap_or("");
+                let ob = optarg.as_deref().map(decode).unwrap_or_default();
+                let o = &ob[..];
                 match long[i].name {
                     "version" => {
                         println!("{VERSION}");
@@ -206,50 +210,52 @@ fn parse_and_prepare(args: &[String]) -> Result<Config, End> {
                     "pppd-use-peerdns" => {
                         bool_opt(&mut cli_cfg.pppd_use_peerdns, "pppd-use-peerdns", o)
                     }
-                    "pppd-log" => cli_cfg.pppd_log = Some(o.into()),
-                    "pppd-plugin" => cli_cfg.pppd_plugin = Some(o.into()),
-                    "pppd-ifname" => cli_cfg.pppd_ifname = Some(o.into()),
-                    "pppd-ipparam" => cli_cfg.pppd_ipparam = Some(o.into()),
-                    "pppd-call" => cli_cfg.pppd_call = Some(o.into()),
+                    "pppd-log" => cli_cfg.pppd_log = Some(o.to_vec()),
+                    "pppd-plugin" => cli_cfg.pppd_plugin = Some(o.to_vec()),
+                    "pppd-ifname" => cli_cfg.pppd_ifname = Some(o.to_vec()),
+                    "pppd-ipparam" => cli_cfg.pppd_ipparam = Some(o.to_vec()),
+                    "pppd-call" => cli_cfg.pppd_call = Some(o.to_vec()),
                     "pppd-accept-remote" => match &optarg {
-                        Some(o) => match tob(o) {
-                            v if v < 0 => log_warn!("Bad pppd-accept-remote option: \"{o}\"\n"),
+                        Some(_) => match tob(o) {
+                            v if v < 0 => {
+                                log_warn!("Bad pppd-accept-remote option: \"{}\"\n", B(o))
+                            }
                             v => cli_cfg.pppd_accept_remote = v,
                         },
                         None => cli_cfg.pppd_accept_remote = 1,
                     },
                     "use-resolvconf" => bool_opt(&mut cli_cfg.use_resolvconf, "use-resolvconf", o),
-                    "ca-file" => cli_cfg.ca_file = Some(o.into()),
-                    "user-cert" => cli_cfg.user_cert = Some(o.into()),
-                    "user-key" => cli_cfg.user_key = Some(o.into()),
+                    "ca-file" => cli_cfg.ca_file = Some(o.to_vec()),
+                    "user-cert" => cli_cfg.user_cert = Some(o.to_vec()),
+                    "user-key" => cli_cfg.user_key = Some(o.to_vec()),
                     "pem-passphrase" => {
-                        cli_cfg.pem_passphrase = cap(o.as_bytes(), PEM_PASSPHRASE_SIZE);
+                        cli_cfg.pem_passphrase = cap(o, PEM_PASSPHRASE_SIZE);
                         cli_cfg.pem_passphrase_set = true;
                     }
-                    "pinentry" => cli_cfg.pinentry = Some(o.into()),
-                    "realm" => cli_cfg.realm = cap(o.as_bytes(), REALM_SIZE),
+                    "pinentry" => cli_cfg.pinentry = Some(o.to_vec()),
+                    "realm" => cli_cfg.realm = cap(o, REALM_SIZE),
                     "trusted-cert" => cli_cfg.add_trusted_cert(o),
-                    "cipher-list" => cli_cfg.cipher_list = Some(o.into()),
-                    "min-tls" => match config_rs::port::parse_min_tls(Some(o.as_bytes())) {
-                        -1 => log_warn!("Bad min-tls option: \"{o}\"\n"),
+                    "cipher-list" => cli_cfg.cipher_list = Some(o.to_vec()),
+                    "min-tls" => match config_rs::port::parse_min_tls(Some(o)) {
+                        -1 => log_warn!("Bad min-tls option: \"{}\"\n", B(o)),
                         v => cli_cfg.min_tls = v,
                     },
-                    "otp-prompt" => cli_cfg.otp_prompt = Some(o.into()),
-                    "ifname" => cli_cfg.iface_name = cap(o.as_bytes(), IF_NAMESIZE - 1),
-                    "sni" => cli_cfg.sni = cap(o.as_bytes(), GATEWAY_HOST_SIZE),
+                    "otp-prompt" => cli_cfg.otp_prompt = Some(o.to_vec()),
+                    "ifname" => cli_cfg.iface_name = cap(o, IF_NAMESIZE - 1),
+                    "sni" => cli_cfg.sni = cap(o, GATEWAY_HOST_SIZE),
                     "set-routes" => bool_opt(&mut cli_cfg.set_routes, "set-routes", o),
                     "half-internet-routes" => {
                         bool_opt(&mut cli_cfg.half_internet_routes, "half-internet-routes", o)
                     }
-                    "otp-delay" => match strtol0(o.as_bytes()) {
+                    "otp-delay" => match strtol0(o) {
                         v if !(0..=i64::from(u32::MAX)).contains(&v) => {
-                            log_warn!("Bad otp-delay option: \"{o}\"\n")
+                            log_warn!("Bad otp-delay option: \"{}\"\n", B(o))
                         }
                         v => cli_cfg.otp_delay = v as u32,
                     },
-                    "persistent" => match strtol0(o.as_bytes()) {
+                    "persistent" => match strtol0(o) {
                         v if !(0..=i64::from(u32::MAX)).contains(&v) => {
-                            log_warn!("Bad persistent option: \"{o}\"\n")
+                            log_warn!("Bad persistent option: \"{}\"\n", B(o))
                         }
                         v => cli_cfg.persistent = v as u32,
                     },
@@ -260,11 +266,11 @@ fn parse_and_prepare(args: &[String]) -> Result<Config, End> {
                         Some(c) => cli_cfg.cookie = Some(with_cookie_prefix(&c)),
                     },
                     "saml-login" => {
-                        let port = optarg.as_deref().map_or(8020, |o| strtol0(o.as_bytes()));
+                        let port = optarg.as_ref().map_or(8020, |_| strtol0(o));
                         if !(0..=65535).contains(&port) {
                             log_warn!(
                                 "Invalid saml listen port: {}! Default port is 8020 \n",
-                                optarg.as_deref().unwrap_or("(null)")
+                                B(o)
                             );
                         } else {
                             cli_cfg.saml_port = port as u16;
@@ -274,7 +280,8 @@ fn parse_and_prepare(args: &[String]) -> Result<Config, End> {
                 }
             }
             Step::Opt(c, optarg) => {
-                let o = optarg.as_deref().unwrap_or("");
+                let ob = optarg.as_deref().map(decode).unwrap_or_default();
+                let o = &ob[..];
                 match c {
                     'h' => {
                         print!("{}", help());
@@ -282,15 +289,17 @@ fn parse_and_prepare(args: &[String]) -> Result<Config, End> {
                     }
                     'v' => increase_verbosity(),
                     'q' => decrease_verbosity(),
-                    'c' => config_file = o.to_string(),
-                    'u' => cli_cfg.username = cap(o.as_bytes(), USERNAME_SIZE),
+                    'c' => config_file = o.to_vec(),
+                    'u' => cli_cfg.username = cap(o, USERNAME_SIZE),
                     'p' => {
-                        cli_cfg.password = cap(o.as_bytes(), PASSWORD_SIZE);
+                        cli_cfg.password = cap(o, PASSWORD_SIZE);
                         cli_cfg.password_set = true;
-                        // shortcut: the C overwrites the argument in argv so `ps` cannot show it;
-                        // Rust cannot reach the process's argv, so this is not done.
+                        // The C overwrites the argument with '*' so `ps` cannot show it.
+                        if let Some((idx, at)) = g.optarg_at {
+                            crate::argv::scrub(idx, decode(&args[idx][..at]).len(), o.len());
+                        }
                     }
-                    'o' => cli_cfg.otp = cap(o.as_bytes(), OTP_SIZE),
+                    'o' => cli_cfg.otp = cap(o, OTP_SIZE),
                     _ => return Err(End::UserError(ret)),
                 }
             }
@@ -322,10 +331,11 @@ fn parse_and_prepare(args: &[String]) -> Result<Config, End> {
             Err(errno) => -errno,
         };
         if ret == 0 {
-            log_debug!("Loaded configuration file \"{config_file}\".\n");
+            log_debug!("Loaded configuration file \"{}\".\n", B(&config_file));
         } else {
             log_warn!(
-                "Could not load configuration file \"{config_file}\" ({}).\n",
+                "Could not load configuration file \"{}\" ({}).\n",
+                B(&config_file),
                 strerror(-ret)
             );
         }
@@ -337,10 +347,14 @@ fn parse_and_prepare(args: &[String]) -> Result<Config, End> {
     } else if cfg.password_set {
         if cfg.password.is_empty() {
             log_debug!(
-                "Disabled password due to empty entry in configuration file \"{config_file}\"\n"
+                "Disabled password due to empty entry in configuration file \"{}\"\n",
+                B(&config_file)
             );
         } else {
-            log_debug!("Loaded password from configuration file \"{config_file}\"\n");
+            log_debug!(
+                "Loaded password from configuration file \"{}\"\n",
+                B(&config_file)
+            );
         }
     }
 
@@ -355,9 +369,11 @@ fn parse_and_prepare(args: &[String]) -> Result<Config, End> {
 
     // Read host and port from the command line
     if let Some(host) = operands.first() {
-        let mut host = host.as_str();
-        if let Some((h, port_str)) = host.split_once(':') {
-            let port = strtol0(port_str.as_bytes());
+        let host = decode(host);
+        let mut host = &host[..];
+        if let Some(i) = host.iter().position(|&c| c == b':') {
+            let (h, port_str) = (&host[..i], &host[i + 1..]);
+            let port = strtol0(port_str);
             if !(1..=65535).contains(&port) {
                 log_error!("Specify a valid port.\n");
                 return Err(End::UserError(ret));
@@ -365,7 +381,7 @@ fn parse_and_prepare(args: &[String]) -> Result<Config, End> {
             cfg.gateway_port = port as u16;
             host = h;
         }
-        cfg.gateway_host = cap(host.as_bytes(), GATEWAY_HOST_SIZE);
+        cfg.gateway_host = cap(host, GATEWAY_HOST_SIZE);
     }
 
     // Check host and port
@@ -384,26 +400,31 @@ fn parse_and_prepare(args: &[String]) -> Result<Config, End> {
     }
     // If username but no password given, interactively ask user
     if !cfg.password_set && !cfg.username.is_empty() && cfg.cookie.is_none() && cfg.saml_port == 0 {
-        let hint = format!(
-            "{}_{}_{}_password",
-            cfg.username, cfg.realm, cfg.gateway_host
-        );
+        let hint = [
+            &cfg.username[..],
+            b"_",
+            &cfg.realm,
+            b"_",
+            &cfg.gateway_host,
+            b"_password",
+        ]
+        .concat();
         cfg.password = TerminalUi.read_password(
             cfg.pinentry.as_deref(),
             Some(&hint),
-            "VPN account password: ",
+            b"VPN account password: ",
             PASSWORD_SIZE,
         );
     }
-    log_debug!("Configuration host = \"{}\"\n", cfg.gateway_host);
-    log_debug!("Configuration realm = \"{}\"\n", cfg.realm);
+    log_debug!("Configuration host = \"{}\"\n", B(&cfg.gateway_host));
+    log_debug!("Configuration realm = \"{}\"\n", B(&cfg.realm));
     log_debug!("Configuration port = \"{}\"\n", cfg.gateway_port);
     if !cfg.username.is_empty() {
-        log_debug!("Configuration username = \"{}\"\n", cfg.username);
+        log_debug!("Configuration username = \"{}\"\n", B(&cfg.username));
     }
-    log_debug_all!("Configuration password = \"{}\"\n", cfg.password);
+    log_debug_all!("Configuration password = \"{}\"\n", B(&cfg.password));
     if !cfg.otp.is_empty() {
-        log_debug!("One-time password = \"{}\"\n", cfg.otp);
+        log_debug!("One-time password = \"{}\"\n", B(&cfg.otp));
     }
 
     // SAFETY: geteuid has no preconditions.

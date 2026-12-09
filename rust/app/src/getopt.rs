@@ -45,6 +45,8 @@ pub struct Getopt<'a> {
     nonopts: Vec<String>,
     done: bool,
     permute: bool,
+    /// Where the last option argument sits in argv: (index, byte offset in the encoded text).
+    pub optarg_at: Option<(usize, usize)>,
 }
 
 impl<'a> Getopt<'a> {
@@ -64,6 +66,7 @@ impl<'a> Getopt<'a> {
             nonopts: Vec::new(),
             done: false,
             permute: std::env::var_os("POSIXLY_CORRECT").is_none(),
+            optarg_at: None,
         }
     }
 
@@ -79,7 +82,9 @@ impl<'a> Getopt<'a> {
     }
 
     fn warn(&self, msg: &str) {
-        eprintln!("{}: {msg}", self.prog);
+        use std::io::Write;
+        let line = format!("{}: {msg}\n", self.prog);
+        let _ = std::io::stderr().write_all(&fortivpn_core::log::decode(&line));
     }
 
     /// `None` at the end of the options.
@@ -143,6 +148,7 @@ impl<'a> Getopt<'a> {
         }
         let optarg = if !at_end {
             let a = self.args[self.optind][self.place..].to_string();
+            self.optarg_at = Some((self.optind, self.place));
             self.optind += 1;
             Some(a)
         } else {
@@ -150,6 +156,7 @@ impl<'a> Getopt<'a> {
             match self.args.get(self.optind) {
                 Some(a) => {
                     let a = a.clone();
+                    self.optarg_at = Some((self.optind, 0));
                     self.optind += 1;
                     Some(a)
                 }
@@ -208,7 +215,9 @@ impl<'a> Getopt<'a> {
         if o.has_arg != HasArg::No {
             if let Some(v) = has_equal {
                 optarg = Some(v.to_string());
+                self.optarg_at = Some((self.optind - 1, 2 + name.len() + 1));
             } else if o.has_arg == HasArg::Required {
+                self.optarg_at = Some((self.optind, 0));
                 optarg = self.args.get(self.optind).cloned();
                 self.optind += 1;
             }

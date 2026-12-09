@@ -4,11 +4,10 @@
 use std::process::ExitCode;
 
 use clap::ArgMatches;
+use std::os::unix::ffi::OsStringExt;
 
 pub fn run(_command: &str, _matches: &ArgMatches) -> ExitCode {
     // Not clap's view of the arguments: the getopt-compatible parser reads them itself.
-    let args = std::env::args_os()
-        .map(|a| a.to_string_lossy().into_owned())
-        .collect();
+    let args = std::env::args_os().map(|a| a.into_vec()).collect();
     crate::cli::run(args)
 }

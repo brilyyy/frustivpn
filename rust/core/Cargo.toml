@@ -12,3 +12,6 @@ hdlc-rs = { path = "../hdlc-rs" }
 config-rs = { path = "../config-rs" }
 userinput-rs = { path = "../userinput-rs" }
 saml-rs = { path = "../saml-rs" }
+openssl-sys = "0.9"
+foreign-types = "0.3"
+xml-rs = { path = "../xml-rs" }
