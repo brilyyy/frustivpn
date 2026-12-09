@@ -1,5 +1,5 @@
 WARN:   Invalid saml listen port: -5! Default port is 8020 
-DEBUG:  frustivpn 0.3.1
+DEBUG:  frustivpn 0.4.0
 DEBUG:  revision unavailable
 WARN:   Could not load configuration file "/nonexistent-sysconf/frustivpn/config.toml" (No such file or directory).
 ERROR:  Specify a username.

@@ -1,18 +1,18 @@
 #!/bin/sh
 # Build frustivpn from source and install it.
 #   ./install.sh                 install the CLI to /usr/local/bin
-#   ./install.sh --with-tray     also the frustivpnd daemon (launchd/systemd service) and the tray app
+#   ./install.sh --with-daemon   also the frustivpnd daemon (launchd/systemd service)
 #   PREFIX=/opt/frustivpn ./install.sh
 #   DESTDIR=/tmp/pkg ./install.sh  stage into a directory (packaging)
 #   curl -fsSL https://raw.githubusercontent.com/brilyyy/frustivpn/main/install.sh | sh
-#     (add `-s -- --with-tray` after `sh` for the tray)
-#     (FRUSTIVPN_REF=v0.3.1 picks a tag or branch; FRUSTIVPN_REPO overrides the clone URL)
+#     (add `-s -- --with-daemon` after `sh` for the daemon)
+#     (FRUSTIVPN_REF=v0.4.0 picks a tag or branch; FRUSTIVPN_REPO overrides the clone URL)
 set -eu
 
-WITH_TRAY=
+WITH_DAEMON=
 for arg in "$@"; do
     case "$arg" in
-    --with-tray) WITH_TRAY=1 ;;
+    --with-daemon) WITH_DAEMON=1 ;;
     -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
     *) echo "error: unknown option $arg (try --help)" >&2; exit 1 ;;
     esac
@@ -43,8 +43,8 @@ command -v cargo >/dev/null 2>&1 || {
 }
 
 echo "==> Building (release)"
-if [ -n "$WITH_TRAY" ]; then
-    cargo build --release --locked -p frustivpn -p frustivpn-daemon -p frustivpn-tray
+if [ -n "$WITH_DAEMON" ]; then
+    cargo build --release --locked -p frustivpn -p frustivpn-daemon
 else
     cargo build --release --locked -p frustivpn
 fi
@@ -56,16 +56,16 @@ while [ ! -e "$probe" ]; do probe=$(dirname "$probe"); done
 if [ ! -w "$probe" ] && [ "$(id -u)" -ne 0 ]; then SUDO=sudo; fi
 
 bins=frustivpn
-[ -z "$WITH_TRAY" ] || bins="frustivpn frustivpnd frustivpn-tray"
+[ -z "$WITH_DAEMON" ] || bins="frustivpn frustivpnd"
 echo "==> Installing $bins to $BINDIR"
 $SUDO mkdir -p "$BINDIR" "$CONFDIR"
 for b in $bins; do
     $SUDO install -m 755 "target/release/$b" "$BINDIR/$b"
 done
 
-# The daemon runs as root and owns the tunnel; the tray talks to it over /var/run/frustivpn.sock.
-# Skipped without --with-tray and when staging into DESTDIR.
-if [ -n "$WITH_TRAY" ] && [ -z "$DESTDIR" ]; then
+# The daemon runs as root and owns the tunnel; front ends talk to it over /var/run/frustivpn.sock.
+# Skipped without --with-daemon and when staging into DESTDIR.
+if [ -n "$WITH_DAEMON" ] && [ -z "$DESTDIR" ]; then
     ROOT=; [ "$(id -u)" -eq 0 ] || ROOT=sudo
     case "$(uname -s)" in
     Darwin)
@@ -132,4 +132,4 @@ fi
 
 [ -x /usr/sbin/pppd ] || echo "warning: /usr/sbin/pppd not found; frustivpn needs pppd to bring the tunnel up." >&2
 
-echo "==> Done. Copy the example to /usr/local/etc/frustivpn/config.toml, then run: sudo frustivpn${WITH_TRAY:+ (or start frustivpn-tray)}."
+echo "==> Done. Copy the example to /usr/local/etc/frustivpn/config.toml, then run: sudo frustivpn."

@@ -1,6 +1,6 @@
 [package]
 name = "frustivpn-daemon"
-description = "frustivpnd: root daemon that owns the tunnel and serves the tray over a unix socket"
+description = "frustivpnd: root daemon that owns the tunnel and serves front ends over a unix socket"
 version.workspace = true
 license.workspace = true
 edition.workspace = true

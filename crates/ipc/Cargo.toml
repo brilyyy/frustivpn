@@ -1,6 +1,6 @@
 [package]
 name = "frustivpn-ipc"
-description = "wire protocol between frustivpnd and its front ends (tray)"
+description = "wire protocol between frustivpnd and its front ends"
 version.workspace = true
 license.workspace = true
 edition.workspace = true

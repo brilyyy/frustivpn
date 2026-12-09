@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0] - 2026-12-10
+
+### Removed
+- **Breaking:** `frustivpn-tray` and `install.sh --with-tray`. A desktop app will replace it as the front end of `frustivpnd`.
+
+### Changed
+- `install.sh --with-daemon` installs the daemon and its service (it was `--with-tray`, which also installed the tray).
+
 ## [0.3.1] - 2026-12-10
 
 ### Added
@@ -49,6 +57,7 @@
 - `--version` and the `-v` startup log report the crate version instead of the upstream openfortivpn version.
 - TOML configuration files.
 
+[0.4.0]: https://github.com/brilyyy/frustivpn/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/brilyyy/frustivpn/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/brilyyy/frustivpn/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/brilyyy/frustivpn/compare/v0.2.1...v0.2.2

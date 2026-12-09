@@ -26,7 +26,7 @@ curl -fsSL https://raw.githubusercontent.com/brilyyy/frustivpn/main/install.sh |
 ```
 
 Or from a checkout: `git clone https://github.com/brilyyy/frustivpn.git && cd frustivpn && ./install.sh`.
-Set `FRUSTIVPN_REF=v0.3.1` to install a tag instead of `main`.
+Set `FRUSTIVPN_REF=v0.4.0` to install a tag instead of `main`.
 
 This builds a release binary and installs it to `/usr/local/bin/frustivpn`. It uses `sudo` only
 when that directory isn't writable. It also writes `/usr/local/etc/frustivpn/config.toml.example`
@@ -92,14 +92,15 @@ the `frustivpn <version>` line in the recorded CLI cases.
 
 CI (`.github/workflows/ci.yml`) runs fmt, clippy, tests and `cargo deny` on Linux and macOS. Pushing a tag `vX.Y.Z` that matches `Cargo.toml` runs `release.yml`: it builds macOS (arm64) and Linux (x86_64) archives with the three binaries and publishes them, with checksums and the CHANGELOG section, as a GitHub release.
 
-## Tray app and daemon
+## Daemon
 
-`frustivpnd` runs as root (launchd on macOS, systemd on Linux; `./install.sh --with-tray` builds and sets up the daemon and the tray; a plain `./install.sh` installs the CLI only) and owns the
-tunnel. `frustivpn-tray` is a menu bar / system tray client with Connect and Disconnect; its icon is the frustivpn crab in its ring, monochrome (a template image on macOS, so it follows light and dark mode), full when connected, lighter while connecting, faint when disconnected and struck through when the daemon is not running. The menu reads `Connected to <gateway>`. It holds no privileges: the daemon reads
-`/usr/local/etc/frustivpn/config.toml` itself and asks the tray for the account password or OTP when
-the gateway needs one, so no secret goes through argv. Only root and members of the `admin` group
-(macOS) or `sudo`/`wheel` (Linux) can use the socket `/var/run/frustivpn.sock`. SAML logins are not
-supported by the daemon yet. Linux needs `zenity` or `kdialog` for the prompts.
+`frustivpnd` runs as root (launchd on macOS, systemd on Linux) and owns the tunnel; front ends such
+as the planned desktop app talk to it over `/var/run/frustivpn.sock` (JSON lines, see `crates/ipc`).
+`./install.sh --with-daemon` builds it and sets up the service; a plain `./install.sh` installs the
+CLI only. The daemon reads `/usr/local/etc/frustivpn/config.toml` itself and asks the front end for
+the account password or OTP only when the gateway needs one, so no secret goes through argv. Only
+root and members of the `admin` group (macOS) or `sudo`/`wheel` (Linux) can use the socket. SAML
+logins are not supported by the daemon yet.
 
 ## License
 

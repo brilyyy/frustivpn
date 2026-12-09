@@ -1,5 +1,5 @@
 DEBUG:  ATTENTION: the output contains sensitive information such as the THE CLEAR TEXT PASSWORD.
-DEBUG:  frustivpn 0.3.1
+DEBUG:  frustivpn 0.4.0
 DEBUG:  revision unavailable
 WARN:   Bad value for otp-delay in configuration file: "4294967296".
 DEBUG:  Loaded configuration file "c.conf".
