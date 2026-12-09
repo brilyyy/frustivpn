@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.1] - 2026-12-09
+
+### Changed
+- Lint and safety pass: every `unsafe` block has a specific `// SAFETY:` comment, every `#[allow]` has a `reason`, and the `sockaddr` `transmute` is a pointer cast.
+- Added `clippy.toml`, `deny.toml` and a `justfile`; code is `cargo fmt` clean.
+
 ## [0.2.0] - 2026-12-09
 
 ### Added

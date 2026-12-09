@@ -218,7 +218,7 @@ checksum = "00b0228411908ca8685dba7fc2cdd70ec9990a6e753e89b6ac91a84c40fbaf4b"
 
 [[package]]
 name = "frustivpn"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "clap",
  "frustivpn-config",
@@ -229,11 +229,11 @@ dependencies = [
 
 [[package]]
 name = "frustivpn-config"
-version = "0.2.0"
+version = "0.2.1"
 
 [[package]]
 name = "frustivpn-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "foreign-types",
  "frustivpn-config",
@@ -253,30 +253,30 @@ dependencies = [
 
 [[package]]
 name = "frustivpn-hdlc"
-version = "0.2.0"
+version = "0.2.1"
 
 [[package]]
 name = "frustivpn-http"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "frustivpn-xml",
 ]
 
 [[package]]
 name = "frustivpn-ipv4"
-version = "0.2.0"
+version = "0.2.1"
 
 [[package]]
 name = "frustivpn-saml"
-version = "0.2.0"
+version = "0.2.1"
 
 [[package]]
 name = "frustivpn-userinput"
-version = "0.2.0"
+version = "0.2.1"
 
 [[package]]
 name = "frustivpn-xml"
-version = "0.2.0"
+version = "0.2.1"
 
 [[package]]
 name = "glob"
