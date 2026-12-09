@@ -4,8 +4,8 @@
 use std::ffi::CString;
 use std::fmt;
 use std::io::Write;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering::Relaxed};
+use std::sync::{Mutex, OnceLock};
 
 use owo_colors::OwoColorize;
 use spinners::{Spinner, Spinners, Stream};
@@ -162,6 +162,15 @@ fn syslog(prio: i32, msg: &[u8]) {
     unsafe { libc::syslog(prio, c"%s".as_ptr(), c.as_ptr()) };
 }
 
+type Sink = Box<dyn Fn(i32, &str) + Send + Sync>;
+static SINK: OnceLock<Sink> = OnceLock::new();
+
+/// Gives a front end (the daemon) every log line that passes the verbosity filter, as
+/// `(verbosity, text)`. Set once; output to stdout/syslog is unchanged.
+pub fn set_log_sink(f: impl Fn(i32, &str) + Send + Sync + 'static) {
+    let _ = SINK.set(Box::new(f));
+}
+
 /// `do_log`: one write sequence under the stdout lock, so lines from threads never interleave.
 pub fn do_log(verbosity: i32, args: fmt::Arguments) {
     let verbosity = if (0..=OFV_LOG_DEBUG_ALL).contains(&verbosity) {
@@ -170,6 +179,12 @@ pub fn do_log(verbosity: i32, args: fmt::Arguments) {
         OFV_LOG_MUTE
     };
     let (prefix, prio) = PARAMS[verbosity as usize];
+    if let Some(sink) = SINK.get() {
+        sink(
+            verbosity,
+            &String::from_utf8_lossy(&decode(&fmt::format(args))),
+        );
+    }
     if DO_SYSLOG.load(Relaxed) {
         syslog(prio, &decode(&fmt::format(args)));
         return;

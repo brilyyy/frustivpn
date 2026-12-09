@@ -1,0 +1,20 @@
+[package]
+name = "frustivpn-daemon"
+description = "frustivpnd: root daemon that owns the tunnel and serves the tray over a unix socket"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "frustivpnd"
+path = "src/main.rs"
+
+[dependencies]
+libc = { workspace = true }
+frustivpn-core.workspace = true
+frustivpn-ipc.workspace = true
+
+[lints]
+workspace = true

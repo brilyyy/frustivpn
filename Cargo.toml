@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.2.2"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.97"
 license = "GPL-3.0-or-later"
@@ -21,6 +21,7 @@ frustivpn-ipv4 = { path = "crates/ipv4" }
 frustivpn-saml = { path = "crates/saml" }
 frustivpn-userinput = { path = "crates/userinput" }
 frustivpn-xml = { path = "crates/xml" }
+frustivpn-ipc = { path = "crates/ipc" }
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }

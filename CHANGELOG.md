@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0] - 2026-12-10
+
+### Added
+- `frustivpnd`: root daemon that runs the tunnel in-process and serves a unix socket (`/var/run/frustivpn.sock`, root and admin users only). Installed as a launchd / systemd service by `install.sh`.
+- `frustivpn-tray`: menu bar / system tray client of the daemon with a monochrome frustivpn icon per state and a `Connected to <gateway>` label; password and OTP prompts are relayed from the daemon.
+- `frustivpn-ipc`: the JSON-lines protocol between them.
+- `frustivpn_core::log::set_log_sink` for front ends that need the log lines.
+
 ## [0.2.2] - 2026-12-10
 
 ### Removed
@@ -29,6 +37,7 @@
 - `--version` and the `-v` startup log report the crate version instead of the upstream openfortivpn version.
 - TOML configuration files.
 
+[0.3.0]: https://github.com/brilyyy/frustivpn/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/brilyyy/frustivpn/compare/v0.2.1...v0.2.2
 [0.2.0]: https://github.com/brilyyy/frustivpn/compare/30ff951...v0.2.0
 [0.1.1]: https://github.com/brilyyy/frustivpn/commit/30ff951
