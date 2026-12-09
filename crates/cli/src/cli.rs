@@ -19,7 +19,7 @@ use crate::{session, text};
 
 /// The command `units::dispatch` gets: argv is read by `run`, not by clap.
 pub const ROOT: &str = "frustivpn";
-const VERSION: &str = "1.24.2";
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 const REVISION: &str = "unavailable";
 const SYSCONFDIR: &str = "/usr/local/etc";
 
