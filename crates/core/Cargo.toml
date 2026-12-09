@@ -23,5 +23,8 @@ frustivpn-xml.workspace = true
 owo-colors = { version = "4.4.2", default-features = false, features = ["supports-colors"] }
 spinners = "5.0.0"
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_System_Console"] }
+
 [lints]
 workspace = true

@@ -1,9 +1,7 @@
 //! userinput.c I/O: password prompt (terminal or pinentry/Assuan) and the cookie read from stdin.
 //! The pure helpers (uri escape/unescape, response parsing) are `frustivpn_userinput`.
 
-use std::ffi::OsStr;
 use std::io::{Read, Write};
-use std::os::unix::ffi::OsStrExt;
 use std::process::{Command, Stdio};
 
 use crate::config::strerror;
@@ -45,8 +43,7 @@ impl Ui for TerminalUi {
 fn terminal_read_password(prompt: &[u8], len: usize) -> Vec<u8> {
     crate::log::spinner_set(None);
     if crate::log::is_pretty()
-        // SAFETY: isatty only inspects the descriptor.
-        && unsafe { libc::isatty(libc::STDIN_FILENO) } == 1
+        && crate::plat::stdin_is_tty()
         && let Some(pass) = boxed_read_password(prompt, len)
     {
         return pass;
@@ -56,16 +53,7 @@ fn terminal_read_password(prompt: &[u8], len: usize) -> Vec<u8> {
     let _ = out.flush();
 
     // Try to hide user input.
-    // SAFETY: termios is plain data; tcgetattr fills it and both calls only use fd 0.
-    let oldt = unsafe {
-        let mut t: libc::termios = std::mem::zeroed();
-        (libc::tcgetattr(libc::STDIN_FILENO, &mut t) == 0).then_some(t)
-    };
-    if let Some(mut newt) = oldt {
-        newt.c_lflag &= !libc::ECHO;
-        // SAFETY: `newt` is a valid termios.
-        unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSANOW, &newt) };
-    }
+    let echo_off = crate::plat::EchoOff::new();
 
     let mut pass = Vec::new();
     let stdin = std::io::stdin();
@@ -78,10 +66,7 @@ fn terminal_read_password(prompt: &[u8], len: usize) -> Vec<u8> {
         pass.push(c[0]);
     }
 
-    if let Some(oldt) = oldt {
-        // SAFETY: `oldt` came from tcgetattr.
-        unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSANOW, &oldt) };
-    }
+    drop(echo_off);
     let _ = writeln!(out);
     pass
 }
@@ -91,6 +76,12 @@ const BOX_W: usize = 36;
 
 /// A boxed field on a terminal: every character shows as `*`, Backspace/Ctrl-U edit, Enter
 /// accepts. `None` when the terminal cannot be switched to raw mode (the plain prompt is used).
+#[cfg(windows)]
+fn boxed_read_password(_: &[u8], _: usize) -> Option<Vec<u8>> {
+    None
+}
+
+#[cfg(unix)]
 fn boxed_read_password(prompt: &[u8], len: usize) -> Option<Vec<u8>> {
     use owo_colors::OwoColorize;
     // SAFETY: termios is plain data; tcgetattr fills it and both calls only use fd 0.
@@ -207,12 +198,8 @@ fn boxed_read_password(prompt: &[u8], len: usize) -> Option<Vec<u8>> {
 /// `read_from_stdin`: one `read(2)` of up to `count` bytes, as a C string (cut at the first NUL).
 pub fn read_from_stdin(count: usize) -> Option<Vec<u8>> {
     let mut buf = vec![0u8; count];
-    // SAFETY: `buf` has `count` writable bytes.
-    let n = unsafe { libc::read(libc::STDIN_FILENO, buf.as_mut_ptr().cast(), count) };
-    if n < 0 {
-        return None;
-    }
-    buf.truncate(n as usize);
+    let n = std::io::stdin().lock().read(&mut buf).ok()?;
+    buf.truncate(n);
     let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
     buf.truncate(end);
     Some(buf)
@@ -230,7 +217,7 @@ fn pinentry_read(from: &mut impl Read) -> (i32, Option<Vec<u8>>) {
             Err(e) => {
                 return (
                     -1,
-                    Some(strerror(e.raw_os_error().unwrap_or(libc::EIO)).into_bytes()),
+                    Some(strerror(e.raw_os_error().unwrap_or(crate::plat::EIO)).into_bytes()),
                 );
             }
             Ok(0) => return (-1, Some(b"Short read".to_vec())),
@@ -274,7 +261,7 @@ fn uri_escape(s: &[u8]) -> Vec<u8> {
 }
 
 fn pinentry_read_password(pinentry: &[u8], hint: &[u8], prompt: &[u8], len: usize) -> Vec<u8> {
-    let child = Command::new(OsStr::from_bytes(pinentry))
+    let child = Command::new(crate::plat::os_string(pinentry))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn();
@@ -284,7 +271,9 @@ fn pinentry_read_password(pinentry: &[u8], hint: &[u8], prompt: &[u8], len: usiz
             // What the forked child's execlp/perror does, then the parent sees EOF.
             let mut msg = pinentry.to_vec();
             msg.extend_from_slice(b": ");
-            msg.extend_from_slice(strerror(e.raw_os_error().unwrap_or(libc::EIO)).as_bytes());
+            msg.extend_from_slice(
+                strerror(e.raw_os_error().unwrap_or(crate::plat::EIO)).as_bytes(),
+            );
             msg.push(b'\n');
             let _ = std::io::stderr().write_all(&msg);
             log_error!("Error: Short read\n");
@@ -298,7 +287,7 @@ fn pinentry_read_password(pinentry: &[u8], hint: &[u8], prompt: &[u8], len: usiz
     if let Err(e) = child.wait() {
         eprintln!(
             "waitpid: {}",
-            strerror(e.raw_os_error().unwrap_or(libc::EIO))
+            strerror(e.raw_os_error().unwrap_or(crate::plat::EIO))
         );
     }
     pass

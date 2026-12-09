@@ -353,7 +353,15 @@ mod rt {
             rt_dev: dev
                 .as_ref()
                 .map_or(std::ptr::null_mut(), |d| d.as_ptr().cast_mut()),
+            #[allow(
+                trivial_numeric_casts,
+                reason = "c_ulong is u64 on 64-bit Linux but u32 on 32-bit"
+            )]
             rt_mtu: if del { 0 } else { r.mtu as c_ulong },
+            #[allow(
+                trivial_numeric_casts,
+                reason = "c_ulong is u64 on 64-bit Linux but u32 on 32-bit"
+            )]
             rt_window: if del { 0 } else { r.window as c_ulong },
             rt_irtt: if del { 0 } else { r.irtt },
         };

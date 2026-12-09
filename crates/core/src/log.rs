@@ -1,6 +1,7 @@
 //! log.c: level prefixes and colours, syslog, verbosity, packet hex dump (no unit crate;
 //! the printed bytes are proven by `app replay`). Safe to call from any thread.
 
+#[cfg(unix)]
 use std::ffi::CString;
 use std::fmt;
 use std::io::Write;
@@ -24,13 +25,13 @@ static IS_A_TTY: AtomicBool = AtomicBool::new(false);
 
 /// (prefix, syslog priority), indexed by verbosity.
 const PARAMS: [(&str, i32); 7] = [
-    ("        ", libc::LOG_ERR),
-    ("ERROR:  ", libc::LOG_ERR),
-    ("WARN:   ", libc::LOG_WARNING),
-    ("INFO:   ", libc::LOG_INFO),
-    ("DEBUG:  ", libc::LOG_DEBUG),
-    ("DEBUG:  ", libc::LOG_DEBUG),
-    ("DEBUG:  ", libc::LOG_DEBUG),
+    ("        ", 3),
+    ("ERROR:  ", 3),
+    ("WARN:   ", 4),
+    ("INFO:   ", 6),
+    ("DEBUG:  ", 7),
+    ("DEBUG:  ", 7),
+    ("DEBUG:  ", 7),
 ];
 
 /// Quiet terminal output (symbols, spinner, no pppd/route noise): a tty below debug verbosity.
@@ -75,21 +76,27 @@ pub fn init_logging() {
     if std::env::var_os("NO_COLOR").is_some() {
         owo_colors::set_override(false);
     }
-    // SAFETY: isatty only inspects the descriptor.
-    IS_A_TTY.store(unsafe { libc::isatty(libc::STDOUT_FILENO) } == 1, Relaxed);
+    IS_A_TTY.store(
+        std::io::IsTerminal::is_terminal(&std::io::stdout()),
+        Relaxed,
+    );
 }
 
 pub fn loglevel() -> i32 {
     LOGLEVEL.load(Relaxed)
 }
 
+/// No syslog on Windows: the option is ignored there.
 pub fn set_syslog(use_syslog: bool) {
-    if !use_syslog {
+    if !use_syslog || cfg!(windows) {
         return;
     }
     DO_SYSLOG.store(true, Relaxed);
+    #[cfg(unix)]
     // SAFETY: the ident is a 'static NUL-terminated string, which openlog keeps a pointer to.
-    unsafe { libc::openlog(c"frustivpn".as_ptr(), libc::LOG_PID, libc::LOG_DAEMON) };
+    unsafe {
+        libc::openlog(c"frustivpn".as_ptr(), libc::LOG_PID, libc::LOG_DAEMON)
+    };
 }
 
 pub fn increase_verbosity() {
@@ -154,6 +161,10 @@ impl fmt::Display for B<'_> {
     }
 }
 
+#[cfg(windows)]
+fn syslog(_prio: i32, _msg: &[u8]) {}
+
+#[cfg(unix)]
 fn syslog(prio: i32, msg: &[u8]) {
     // vsyslog stops at a NUL, so does this.
     let end = msg.iter().position(|&b| b == 0).unwrap_or(msg.len());
@@ -241,7 +252,7 @@ pub fn format_packet(prefix: &str, packet: &[u8]) -> String {
 pub fn do_log_packet(prefix: &str, packet: &[u8]) {
     let s = format_packet(prefix, packet);
     if DO_SYSLOG.load(Relaxed) {
-        syslog(libc::LOG_DEBUG, s.as_bytes());
+        syslog(7, s.as_bytes());
     } else {
         // puts: the text plus one more newline.
         let mut out = std::io::stdout().lock();

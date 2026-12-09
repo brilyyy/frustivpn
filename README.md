@@ -26,7 +26,7 @@ curl -fsSL https://raw.githubusercontent.com/brilyyy/frustivpn/main/install.sh |
 ```
 
 Or from a checkout: `git clone https://github.com/brilyyy/frustivpn.git && cd frustivpn && ./install.sh`.
-Set `FRUSTIVPN_REF=v0.3.0` to install a tag instead of `main`.
+Set `FRUSTIVPN_REF=v0.3.1` to install a tag instead of `main`.
 
 This builds a release binary and installs it to `/usr/local/bin/frustivpn`. It uses `sudo` only
 when that directory isn't writable. It also writes `/usr/local/etc/frustivpn/config.toml.example`

@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.1] - 2026-12-10
+
+### Added
+- CI (`ci.yml`) and tag-triggered release (`release.yml`) workflows.
+- `frustivpn-ppp`: a userspace LCP/IPCP engine with tests. Not used by any binary yet; it is the first step toward a Windows build, which is not finished.
+
+### Changed
+- `core` no longer calls `isatty`, `termios` or `strerror` directly in `log`, `config` and `userinput`; they go through a small `plat` module (unix behaviour unchanged).
+
+### Fixed
+- Linux `clippy` failure (`trivial_numeric_casts` in the route ioctl).
+
 ## [0.3.0] - 2026-12-10
 
 ### Added
@@ -37,6 +49,7 @@
 - `--version` and the `-v` startup log report the crate version instead of the upstream openfortivpn version.
 - TOML configuration files.
 
+[0.3.1]: https://github.com/brilyyy/frustivpn/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/brilyyy/frustivpn/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/brilyyy/frustivpn/compare/v0.2.1...v0.2.2
 [0.2.0]: https://github.com/brilyyy/frustivpn/compare/30ff951...v0.2.0

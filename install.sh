@@ -6,7 +6,7 @@
 #   DESTDIR=/tmp/pkg ./install.sh  stage into a directory (packaging)
 #   curl -fsSL https://raw.githubusercontent.com/brilyyy/frustivpn/main/install.sh | sh
 #     (add `-s -- --with-tray` after `sh` for the tray)
-#     (FRUSTIVPN_REF=v0.3.0 picks a tag or branch; FRUSTIVPN_REPO overrides the clone URL)
+#     (FRUSTIVPN_REF=v0.3.1 picks a tag or branch; FRUSTIVPN_REPO overrides the clone URL)
 set -eu
 
 WITH_TRAY=

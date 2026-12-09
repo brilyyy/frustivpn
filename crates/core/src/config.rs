@@ -25,13 +25,7 @@ pub fn cap(val: &[u8], n: usize) -> Vec<u8> {
     val[..val.len().min(n)].to_vec()
 }
 
-/// `strerror(errno)` text.
-pub fn strerror(errno: i32) -> String {
-    // SAFETY: strerror returns a valid NUL-terminated string; it is copied at once.
-    unsafe { std::ffi::CStr::from_ptr(libc::strerror(errno)) }
-        .to_string_lossy()
-        .into_owned()
-}
+pub use crate::plat::strerror;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
@@ -288,9 +282,8 @@ fn tob(v: &[u8]) -> i32 {
 /// passed as text; an array is applied once per element (`trusted-cert = ["aa", "bb"]`).
 /// Anything else is warned about and skipped.
 pub fn load_config(cfg: &mut Config, filename: &[u8]) -> Result<(), i32> {
-    use std::os::unix::ffi::OsStrExt;
-    let bytes = std::fs::read(std::ffi::OsStr::from_bytes(filename))
-        .map_err(|e| e.raw_os_error().unwrap_or(libc::EIO))?;
+    let bytes = std::fs::read(crate::plat::os_string(filename))
+        .map_err(|e| e.raw_os_error().unwrap_or(crate::plat::EIO))?;
     let table = match std::str::from_utf8(&bytes)
         .map_err(|e| e.to_string())
         .and_then(|t| t.parse::<toml::Table>().map_err(|e| e.to_string()))
@@ -298,7 +291,7 @@ pub fn load_config(cfg: &mut Config, filename: &[u8]) -> Result<(), i32> {
         Ok(t) => t,
         Err(e) => {
             log_error!("Bad TOML in configuration file: {}\n", e.trim_end());
-            return Err(libc::EINVAL);
+            return Err(crate::plat::EINVAL);
         }
     };
     fn scalar(v: &toml::Value) -> Option<Vec<u8>> {
@@ -519,7 +512,7 @@ mod tests {
         let (r, c) = toml_cfg("port = 1.5\nhost = \"h\"\nusername = { a = 1 }\n");
         assert_eq!(r, Ok(()));
         assert_eq!(c.gateway_host, b"h");
-        assert_eq!(toml_cfg("host = = 1\n").0, Err(libc::EINVAL));
+        assert_eq!(toml_cfg("host = = 1\n").0, Err(crate::plat::EINVAL));
     }
 
     #[test]

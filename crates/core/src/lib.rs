@@ -12,6 +12,8 @@ pub mod io;
 pub mod ipv4;
 /// log.c: levels, syslog, hex dump
 pub mod log;
+/// platform differences: OS strings, error text, echo-less input
+pub mod plat;
 /// http_server.c: local SAML listener
 pub mod saml;
 /// tunnel.c + ssl.h: TLS connect/verify, pppd spawn, run_tunnel

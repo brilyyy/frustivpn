@@ -1,6 +1,6 @@
 WARN:   Bad set-dns option: "on"
 WARN:   You should not pass the password on the command line. Type it interactively or use a configuration file instead.
-DEBUG:  frustivpn 0.3.0
+DEBUG:  frustivpn 0.3.1
 DEBUG:  revision unavailable
 WARN:   Could not load configuration file "/nonexistent-sysconf/frustivpn/config.toml" (No such file or directory).
 DEBUG:  Configuration host = "h"

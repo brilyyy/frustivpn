@@ -1,5 +1,5 @@
 WARN:   You should not pass the password on the command line. Type it interactively or use a configuration file instead.
-DEBUG:  frustivpn 0.3.0
+DEBUG:  frustivpn 0.3.1
 DEBUG:  revision unavailable
 DEBUG:  Loaded configuration file "c.conf".
 DEBUG:  Configuration host = "gw.example.com"
