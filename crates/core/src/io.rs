@@ -627,8 +627,8 @@ pub fn io_loop(t: &mut Tunnel) -> i32 {
     };
     set_need_flag_sequence(true); // init_hdlc
 
-    // SAFETY: setsockopt with an int option value.
     let one: libc::c_int = 1;
+    // SAFETY: setsockopt with an int option value.
     if unsafe {
         libc::setsockopt(
             sock,
@@ -812,7 +812,7 @@ mod tests {
         assert_eq!(wait_fd(s.r, 0, &s, 10), Ok(false));
         s.post();
         let mut fds = [0; 2];
-        // SAFETY: test pipe.
+        // SAFETY: pipe(2) fills the 2-element array.
         assert_eq!(unsafe { libc::pipe(fds.as_mut_ptr()) }, 0);
         assert_eq!(wait_fd(fds[0], libc::POLLIN, &s, -1), Ok(false));
         // SAFETY: closing test fds.

@@ -4,6 +4,7 @@
 use std::ffi::{c_char, c_int};
 
 #[cfg(target_os = "macos")]
+// SAFETY: matches the libSystem prototype of _NSGetArgv.
 unsafe extern "C" {
     fn _NSGetArgv() -> *mut *mut *mut c_char;
     fn _NSGetArgc() -> *mut c_int;

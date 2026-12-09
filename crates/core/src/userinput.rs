@@ -44,8 +44,8 @@ impl Ui for TerminalUi {
 
 fn terminal_read_password(prompt: &[u8], len: usize) -> Vec<u8> {
     crate::log::spinner_set(None);
-    // SAFETY: isatty only inspects the descriptor.
     if crate::log::is_pretty()
+        // SAFETY: isatty only inspects the descriptor.
         && unsafe { libc::isatty(libc::STDIN_FILENO) } == 1
         && let Some(pass) = boxed_read_password(prompt, len)
     {

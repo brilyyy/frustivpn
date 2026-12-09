@@ -670,7 +670,10 @@ type RouteOuts<'a> = (
     Option<&'a mut c_int>,
 );
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "mirrors the C signature it ports"
+)]
 fn shim_get_route(
     netstat: bool,
     table: Option<&[u8]>,
@@ -720,7 +723,10 @@ fn shim_get_route(
     ret
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "mirrors the C signature it ports"
+)]
 pub fn shim_get_route_netstat(
     table: Option<&[u8]>,
     dest: c_uint,
@@ -753,7 +759,10 @@ pub fn shim_get_route_netstat(
     )
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "mirrors the C signature it ports"
+)]
 pub fn shim_get_route_proc(
     table: Option<&[u8]>,
     dest: c_uint,
@@ -799,7 +808,10 @@ pub fn shim_add_text_route(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "mirrors the C signature it ports"
+)]
 pub fn shim_add_split_route(
     count: c_int,
     dest: Option<&[u8]>,
@@ -839,7 +851,10 @@ pub fn shim_add_split_route(
     ret
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "mirrors the C signature it ports"
+)]
 pub fn shim_resolv_add(
     content: &[u8],
     ns1: c_uint,
@@ -859,7 +874,10 @@ pub fn shim_resolv_add(
     r.ret
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "mirrors the C signature it ports"
+)]
 pub fn shim_resolv_del(
     content: &[u8],
     ns1: c_uint,

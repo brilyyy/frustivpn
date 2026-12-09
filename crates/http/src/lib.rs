@@ -1390,7 +1390,10 @@ pub fn shim_http_receive(
 }
 
 /// Port of `int shim_auth_log_in(...)`: `auth_log_in` against scripted responses.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "mirrors the C signature it ports"
+)]
 pub fn shim_auth_log_in(
     username: Option<&[u8]>,
     password: Option<&[u8]>,

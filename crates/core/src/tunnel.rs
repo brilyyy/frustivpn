@@ -5,7 +5,10 @@
 //! GUI button) into [`Handle::signal`] / [`Handle::cancel`], which wakes the I/O loop the way
 //! the C `sig_handler` posts `sem_stop_io`.
 // Casts here look trivial on macOS but not on Linux (c_char, tcflag_t, ... differ per platform).
-#![allow(trivial_numeric_casts)]
+#![allow(
+    trivial_numeric_casts,
+    reason = "c_char/tcflag_t widths differ per platform"
+)]
 
 use std::ffi::{CStr, CString, OsStr, c_char, c_int, c_uint, c_void};
 use std::net::{Ipv4Addr, TcpStream};
@@ -447,8 +450,10 @@ pub fn safe_ssl_write(s: &mut TlsStream, buf: &[u8]) -> Result<usize, TlsErr> {
 
 // --------------------------------------------------------------------------- OpenSSL FFI
 
+// SAFETY: type alias only; the callback is invoked by OpenSSL with valid buf/size.
 type PemPasswordCb = unsafe extern "C" fn(*mut c_char, c_int, c_int, *mut c_void) -> c_int;
 
+// SAFETY: these declarations match the OpenSSL prototypes; callers uphold each call's pointer validity.
 unsafe extern "C" {
     fn SSL_CTX_set_default_passwd_cb(ctx: *mut openssl_sys::SSL_CTX, cb: Option<PemPasswordCb>);
     fn SSL_CTX_set_default_passwd_cb_userdata(ctx: *mut openssl_sys::SSL_CTX, u: *mut c_void);
@@ -733,8 +738,8 @@ fn tcp_connect(cfg: &Config, ctl: &Arc<SockCtl>) -> Option<Sock> {
         return None;
     }
     std::mem::forget(fd);
-    // SAFETY: we own `raw` (the guard was forgotten), a connected TCP socket.
     let mut stream = Sock {
+        // SAFETY: we own `raw` (the guard was forgotten), a connected TCP socket.
         tcp: unsafe { TcpStream::from_raw_fd(raw) },
         ctl: ctl.clone(),
     };
@@ -816,6 +821,7 @@ struct PemState<'a> {
 }
 
 /// `pem_passphrase_cb`: prompt once, then reuse the cached pass phrase.
+// SAFETY: OpenSSL passes a `buf` of `size` bytes and the `u` we registered via set_default_passwd_cb_userdata.
 unsafe extern "C" fn pem_passphrase_cb(
     buf: *mut c_char,
     size: c_int,
@@ -1059,7 +1065,7 @@ fn load_pkcs11(b: &mut ssl::SslContextBuilder, uri: &[u8]) -> Result<(), ()> {
         let mut fail = None;
         if ty == OSSL_STORE_INFO_CERT {
             if cert.is_none() {
-                // SAFETY: see above.
+                // SAFETY: `info` is the non-null result of OSSL_STORE_load on the open `store`.
                 let p = unsafe { OSSL_STORE_INFO_get1_CERT(info) };
                 // SAFETY: `p` is an owned X509 reference (non-null checked).
                 cert = (!p.is_null()).then(|| unsafe { X509::from_ptr(p) });
@@ -1071,7 +1077,7 @@ fn load_pkcs11(b: &mut ssl::SslContextBuilder, uri: &[u8]) -> Result<(), ()> {
             }
         } else if ty == OSSL_STORE_INFO_PKEY {
             if pkey.is_none() {
-                // SAFETY: see above.
+                // SAFETY: `info` is the non-null result of OSSL_STORE_load on the open `store`.
                 let p = unsafe { OSSL_STORE_INFO_get1_PKEY(info) };
                 // SAFETY: `p` is an owned EVP_PKEY reference (non-null checked).
                 pkey = (!p.is_null()).then(|| unsafe { PKey::from_ptr(p) });
@@ -1331,7 +1337,7 @@ fn pppd_run(t: &mut Tunnel) -> i32 {
     if flags == -1 {
         flags = 0;
     }
-    // SAFETY: as above.
+    // SAFETY: fcntl on our own pty master descriptor.
     if unsafe { libc::fcntl(amaster, libc::F_SETFL, flags | libc::O_NONBLOCK) } == -1 {
         log_error!("fcntl: {}\n", strerror(c::errno()));
         return 1;
@@ -1457,7 +1463,7 @@ pub fn ppp_interface_is_up(t: &Tunnel) -> bool {
         if !name_ok || flags & libc::IFF_UP as c_uint == 0 {
             continue;
         }
-        // SAFETY: see above.
+        // SAFETY: `addr` is non-null here and points into the live getifaddrs list.
         if addr.is_null() || i32::from(unsafe { (*addr).sa_family }) != libc::AF_INET {
             continue;
         }
@@ -1788,7 +1794,7 @@ ipcp-accept-remote logfd 2"
     fn handle_cancel_wakes_registered_pipe() {
         let h = Handle::new();
         let mut fds = [0; 2];
-        // SAFETY: test pipe.
+        // SAFETY: pipe(2) fills the 2-element array.
         assert_eq!(unsafe { libc::pipe(fds.as_mut_ptr()) }, 0);
         h.clone().set_waker(Some(fds[1]));
         assert!(!h.is_cancelled());

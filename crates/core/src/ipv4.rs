@@ -43,7 +43,10 @@ thread_local! {
     static ERRNO: Cell<i32> = const { Cell::new(0) };
 }
 
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(
+    not(target_os = "linux"),
+    allow(dead_code, reason = "only used on Linux")
+)]
 fn see_errno() -> i32 {
     ERRNO.with(|e| e.set(c::errno()));
     ERR_IPV4_SEE_ERRNO
@@ -327,7 +330,7 @@ mod rt {
             let mut s: libc::sockaddr_in = std::mem::zeroed();
             s.sin_family = libc::AF_INET as libc::sa_family_t;
             s.sin_addr.s_addr = addr;
-            std::mem::transmute::<libc::sockaddr_in, libc::sockaddr>(s)
+            std::ptr::from_ref(&s).cast::<libc::sockaddr>().read()
         }
     }
 
