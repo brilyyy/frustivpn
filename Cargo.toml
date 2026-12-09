@@ -29,4 +29,8 @@ unused_lifetimes = "warn"
 trivial_numeric_casts = "warn"
 
 [profile.release]
-lto = true
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
