@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["app"]
+members = ["app", "core"]
+# rust-anything unit crates keep their own [workspace] until the lift (ADR-009)
+exclude = ["hdlc-rs", "config-rs", "xml-rs", "userinput-rs", "http-rs", "ipv4-rs", "saml-rs"]
 
 [workspace.dependencies]
 openssl = "0.10"

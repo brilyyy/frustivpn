@@ -1,0 +1,12 @@
+[package]
+name = "fortivpn-core"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "openfortivpn tunnel/session logic as a library (used by the CLI in app/, and later a GUI)"
+
+[dependencies]
+openssl = { workspace = true }
+libc = { workspace = true }
+hdlc-rs = { path = "../hdlc-rs" }
+config-rs = { path = "../config-rs" }
