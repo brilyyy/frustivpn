@@ -1,8 +1,0 @@
-DEBUG:  openfortivpn 1.24.2
-DEBUG:  revision v1.24.2+git1.g29842a8
-WARN:   Could not load configuration file "/usr/local/etc/openfortivpn/config" (No such file or directory).
-DEBUG:  Configuration host = "h"
-DEBUG:  Configuration realm = ""
-DEBUG:  Configuration port = "443"
-DEBUG:  Configuration username = "héllo wörld"
-ERROR:  This process was not spawned with root privileges, which are required.

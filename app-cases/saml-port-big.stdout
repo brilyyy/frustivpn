@@ -1,5 +1,0 @@
-WARN:   Invalid saml listen port: 70000! Default port is 8020 
-DEBUG:  openfortivpn 1.24.2
-DEBUG:  revision v1.24.2+git1.g29842a8
-WARN:   Could not load configuration file "/usr/local/etc/openfortivpn/config" (No such file or directory).
-ERROR:  Specify a username.

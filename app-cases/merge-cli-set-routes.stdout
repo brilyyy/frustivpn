@@ -1,9 +1,0 @@
-DEBUG:  openfortivpn 1.24.2
-DEBUG:  revision v1.24.2+git1.g29842a8
-DEBUG:  Loaded configuration file "c.conf".
-DEBUG:  Loaded password from configuration file "c.conf"
-DEBUG:  Configuration host = "gw.example.com"
-DEBUG:  Configuration realm = "fromfile"
-DEBUG:  Configuration port = "8443"
-DEBUG:  Configuration username = "u"
-ERROR:  This process was not spawned with root privileges, which are required.
