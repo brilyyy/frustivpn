@@ -1,5 +1,5 @@
 DEBUG:  ATTENTION: the output contains sensitive information such as the THE CLEAR TEXT PASSWORD.
-DEBUG:  openfortivpn 1.24.2
+DEBUG:  frustivpn 1.24.2
 DEBUG:  revision unavailable
 WARN:   Bad seclevel-1 in configuration file: "abc".
 DEBUG:  Loaded configuration file "c.conf".

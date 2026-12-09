@@ -1,6 +1,6 @@
 [package]
-name = "openfrustivpn-userinput"
-description = "URI escaping and pinentry parsing for openfrustivpn"
+name = "frustivpn-userinput"
+description = "URI escaping and pinentry parsing for frustivpn"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

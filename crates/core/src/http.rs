@@ -1,9 +1,9 @@
 //! http.c: gateway authentication and the tunnel configuration. The protocol logic (request
-//! building, response parsing, login/OTP/2FA, XML config) is `openfrustivpn_http`, gated against the
+//! building, response parsing, login/OTP/2FA, XML config) is `frustivpn_http`, gated against the
 //! C; this module supplies its `Gateway` (the TLS stream, prompts, sleep, log) and applies the
 //! parsed configuration to the tunnel.
 
-use openfrustivpn_http::{self as hp, AuthConfig, Gateway, Level, Session};
+use frustivpn_http::{self as hp, AuthConfig, Gateway, Level, Session};
 
 use crate::config::Config;
 use crate::ipv4;
@@ -11,7 +11,7 @@ use crate::log::{self, B};
 use crate::tunnel::{self, TlsErr, Tunnel, lock};
 use crate::userinput::Ui;
 
-pub use openfrustivpn_http::{
+pub use frustivpn_http::{
     ERR_HTTP_BAD_RES_CODE, ERR_HTTP_INVALID, ERR_HTTP_NO_COOKIE, ERR_HTTP_NO_MEM,
     ERR_HTTP_PERMISSION, ERR_HTTP_TLS, ERR_HTTP_TOO_LONG, HTTP_BUFFER_SIZE, err_http_str,
 };
@@ -217,7 +217,7 @@ enum XmlEvent {
 }
 
 fn xml_find(t: u8, needle: &[u8], buf: Option<&[u8]>, nest: i32) -> Option<usize> {
-    openfrustivpn_xml::xml_find(t as std::ffi::c_char, Some(needle), buf, nest)
+    frustivpn_xml::xml_find(t as std::ffi::c_char, Some(needle), buf, nest)
 }
 
 /// xml.c `xml_get`: the quoted value at `buf`, or `None` with the C's warning.

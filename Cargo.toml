@@ -11,14 +11,14 @@ publish = false
 [workspace.dependencies]
 openssl = "0.10"
 libc = "0.2"
-openfrustivpn-core = { path = "crates/core" }
-openfrustivpn-config = { path = "crates/config" }
-openfrustivpn-hdlc = { path = "crates/hdlc" }
-openfrustivpn-http = { path = "crates/http" }
-openfrustivpn-ipv4 = { path = "crates/ipv4" }
-openfrustivpn-saml = { path = "crates/saml" }
-openfrustivpn-userinput = { path = "crates/userinput" }
-openfrustivpn-xml = { path = "crates/xml" }
+frustivpn-core = { path = "crates/core" }
+frustivpn-config = { path = "crates/config" }
+frustivpn-hdlc = { path = "crates/hdlc" }
+frustivpn-http = { path = "crates/http" }
+frustivpn-ipv4 = { path = "crates/ipv4" }
+frustivpn-saml = { path = "crates/saml" }
+frustivpn-userinput = { path = "crates/userinput" }
+frustivpn-xml = { path = "crates/xml" }
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }

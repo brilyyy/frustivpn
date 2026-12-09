@@ -3,10 +3,10 @@
 
 use std::sync::atomic::{AtomicI32, Ordering::Relaxed};
 
-use openfrustivpn_core::config::Config;
-use openfrustivpn_core::saml::{self, Level};
-use openfrustivpn_core::userinput::Ui;
-use openfrustivpn_core::{log_debug, log_error, log_info, log_warn};
+use frustivpn_core::config::Config;
+use frustivpn_core::saml::{self, Level};
+use frustivpn_core::userinput::Ui;
+use frustivpn_core::{log_debug, log_error, log_info, log_warn};
 
 /// `sig_received` of io.c: the last SIGINT/SIGTERM.
 static SIG: AtomicI32 = AtomicI32::new(0);
@@ -59,7 +59,7 @@ pub fn run(mut cfg: Config, ui: &dyn Ui) -> i32 {
 }
 
 fn tunnel_loop(cfg: &mut Config, ui: &dyn Ui) -> i32 {
-    use openfrustivpn_core::tunnel::{Handle, run_tunnel};
+    use frustivpn_core::tunnel::{Handle, run_tunnel};
     // io.c ignores SIGHUP.
     // SAFETY: SIG_IGN is a valid disposition.
     unsafe { libc::signal(libc::SIGHUP, libc::SIG_IGN) };

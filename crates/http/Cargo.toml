@@ -1,13 +1,13 @@
 [package]
-name = "openfrustivpn-http"
-description = "HTTP and login logic for openfrustivpn"
+name = "frustivpn-http"
+description = "HTTP and login logic for frustivpn"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-openfrustivpn-xml.workspace = true
+frustivpn-xml.workspace = true
 
 [lints]
 workspace = true

@@ -1,5 +1,5 @@
 //! ipv4.c: routes and DNS. Table parsing, split-route records and the resolv.conf text edits are
-//! `openfrustivpn_ipv4` (gated against the C); this module does the I/O around them: reading the
+//! `frustivpn_ipv4` (gated against the C); this module does the I/O around them: reading the
 //! routing table (`/proc/net/route` on Linux, `netstat -f inet -rn` on macOS), adding/deleting
 //! routes (`SIOCADDRT`/`SIOCDELRT` on Linux, `/sbin/route` on macOS), `VPN_ROUTE_*`, the
 //! resolv.conf file or `resolvconf`, and the route policy of `ipv4_set_tunnel_routes`.
@@ -8,8 +8,8 @@ use std::cell::Cell;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
-use openfrustivpn_ipv4::{self as ip, RTF_GATEWAY, RTF_HOST};
-pub use openfrustivpn_ipv4::{
+use frustivpn_ipv4::{self as ip, RTF_GATEWAY, RTF_HOST};
+pub use frustivpn_ipv4::{
     CRASH, ERR_IPV4_NO_MEM, ERR_IPV4_NO_SUCH_ROUTE, ERR_IPV4_PERMISSION, ERR_IPV4_PROC_NET_ROUTE,
     ERR_IPV4_SEE_ERRNO, MAX_DOMAIN_LENGTH, Route,
 };
@@ -148,11 +148,11 @@ fn ipv4_get_route(route: &mut Route) -> i32 {
     ret
 }
 
-// shortcut: duplicates ipv4-rs's netstat walk for the log only; remove once openfrustivpn_ipv4::get_route_netstat
+// shortcut: duplicates ipv4-rs's netstat walk for the log only; remove once frustivpn_ipv4::get_route_netstat
 // returns its ordered log events (lines, hex values, matches) and core just prints them.
 /// The `log_debug_details` lines the C's netstat parser prints for each line of the table, with
 /// `- route matches` where the line becomes the best match so far. The route itself comes from
-/// `openfrustivpn_ipv4::get_route_netstat`; this replays the same walk for the log only, and stops
+/// `frustivpn_ipv4::get_route_netstat`; this replays the same walk for the log only, and stops
 /// where that walk faults (the C would crash there).
 pub fn netstat_details(table: &[u8], query: &Route) -> Vec<String> {
     let mut out = Vec::new();
@@ -555,7 +555,7 @@ fn ipv4_protect_tunnel_route(cfg: &Config, ppp_iface: &[u8], ip4: &mut Ipv4Confi
 }
 
 /// `ipv4_add_split_vpn_route`: record a route pushed by the gateway (applied once the
-/// interface is up), export it as `VPN_ROUTE_*_<n>`, and append it to an `openfortivpn*`
+/// interface is up), export it as `VPN_ROUTE_*_<n>`, and append it to an `frustivpn*`
 /// `--pppd-ipparam`.
 pub fn ipv4_add_split_vpn_route(
     cfg: &mut Config,
@@ -567,7 +567,7 @@ pub fn ipv4_add_split_vpn_route(
 ) -> i32 {
     // add_text_route
     if let (Some(p), Some(gw)) = (&cfg.pppd_ipparam, gateway)
-        && p.starts_with(b"openfortivpn")
+        && p.starts_with(b"frustivpn")
     {
         log_info!("Registering route {}/{} via {}\n", B(dest), B(mask), B(gw));
     }
@@ -780,7 +780,7 @@ fn resolvconf_add(rc: &str, ppp_iface: &[u8], ip4: &mut Ipv4Config) -> i32 {
     ip4.ns2_was_there = if ip4.ns2_addr == 0 { -1 } else { 0 };
     ip4.dns_suffix_was_there = 0;
     log_debug!("Attempting to run {}.\n", rc);
-    let name = [ppp_iface, b".openfortivpn"].concat();
+    let name = [ppp_iface, b".frustivpn"].concat();
     log_debug!("resolvconf_call: {} -a \"{}\"\n", rc, B(&name));
     let child = std::process::Command::new(rc)
         .arg("-a")
@@ -902,7 +902,7 @@ pub fn ipv4_del_nameservers_from_resolv_conf(
 ) -> i32 {
     if let Some(rc) = resolvconf_path(cfg) {
         use std::os::unix::ffi::OsStrExt;
-        let name = [ppp_iface, b".openfortivpn"].concat();
+        let name = [ppp_iface, b".frustivpn"].concat();
         log_debug!("resolvconf_call: {} -d \"{}\"\n", rc, B(&name));
         return match std::process::Command::new(rc)
             .arg("-d")
@@ -1056,7 +1056,7 @@ mod tests {
     #[test]
     fn split_route_records_and_ipparam() {
         let mut cfg = Config::with_defaults();
-        cfg.pppd_ipparam = Some(b"openfortivpn".to_vec());
+        cfg.pppd_ipparam = Some(b"frustivpn".to_vec());
         let mut ip4 = Ipv4Config::default();
         assert_eq!(
             ipv4_add_split_vpn_route(
@@ -1079,7 +1079,7 @@ mod tests {
         assert_eq!(ip4.split_rt[1].iface.as_deref(), Some(&b""[..]));
         assert_eq!(
             cfg.pppd_ipparam.as_deref(),
-            Some(&b"openfortivpn,10.1.0.0/255.255.0.0/10.9.9.9"[..])
+            Some(&b"frustivpn,10.1.0.0/255.255.0.0/10.9.9.9"[..])
         );
     }
 

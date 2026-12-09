@@ -8,7 +8,7 @@ mod config;
 
 pub fn dispatch(command: &str, matches: &ArgMatches) -> Option<ExitCode> {
     match command {
-        "openfortivpn" => Some(config::run(command, matches)),
+        "frustivpn" => Some(config::run(command, matches)),
         _ => None,
     }
 }

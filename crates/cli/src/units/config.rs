@@ -1,5 +1,5 @@
-//! Glue from the front door to the `openfortivpn` command: main.c ported in `crate::cli`, which
-//! uses `openfrustivpn_config` (via `openfrustivpn_core::config`) for `strtob` and `parse_min_tls`.
+//! Glue from the front door to the `frustivpn` command: main.c ported in `crate::cli`, which
+//! uses `frustivpn_config` (via `frustivpn_core::config`) for `strtob` and `parse_min_tls`.
 
 use std::process::ExitCode;
 

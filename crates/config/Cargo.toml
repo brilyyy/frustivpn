@@ -1,6 +1,6 @@
 [package]
-name = "openfrustivpn-config"
-description = "Config value parsing for openfrustivpn"
+name = "frustivpn-config"
+description = "Config value parsing for frustivpn"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

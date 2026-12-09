@@ -1,6 +1,6 @@
 [package]
-name = "openfrustivpn-ipv4"
-description = "Route table and resolv.conf logic for openfrustivpn"
+name = "frustivpn-ipv4"
+description = "Route table and resolv.conf logic for frustivpn"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

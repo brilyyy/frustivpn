@@ -1,4 +1,4 @@
-bin.name = "openfortivpn"
+bin.name = "frustivpn"
 args = ["--user-cert=/nonexistent.pem", "-vv", "héllo wörld"]
 status.code = 1
 fs.sandbox = true

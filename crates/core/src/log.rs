@@ -45,7 +45,7 @@ pub fn set_syslog(use_syslog: bool) {
     }
     DO_SYSLOG.store(true, Relaxed);
     // SAFETY: the ident is a 'static NUL-terminated string, which openlog keeps a pointer to.
-    unsafe { libc::openlog(c"openfortivpn".as_ptr(), libc::LOG_PID, libc::LOG_DAEMON) };
+    unsafe { libc::openlog(c"frustivpn".as_ptr(), libc::LOG_PID, libc::LOG_DAEMON) };
 }
 
 pub fn increase_verbosity() {
@@ -202,7 +202,7 @@ macro_rules! log_packet {
     };
 }
 
-// Also reachable as `openfrustivpn_core::log::log_error!` and so on.
+// Also reachable as `frustivpn_core::log::log_error!` and so on.
 pub use crate::{
     log_debug, log_debug_all, log_debug_details, log_error, log_info, log_level, log_packet,
     log_warn,

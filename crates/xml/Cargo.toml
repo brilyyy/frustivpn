@@ -1,6 +1,6 @@
 [package]
-name = "openfrustivpn-xml"
-description = "Minimal XML scanning for openfrustivpn"
+name = "frustivpn-xml"
+description = "Minimal XML scanning for frustivpn"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

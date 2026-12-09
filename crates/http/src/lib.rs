@@ -3,7 +3,7 @@
 //! The real code (`url_encode`, `find_header`, `http_send` request building, `http_receive`,
 //! `auth_set_cookie`, `auth_log_in`, `parse_xml_config`, ...) is generic over [`Gateway`], the
 //! TLS socket plus the few services the C code reaches for (password prompt, sleep, log). The
-//! tunnel code in `openfrustivpn-core` implements `Gateway`; the `shim_*` functions at the bottom
+//! tunnel code in `frustivpn-core` implements `Gateway`; the `shim_*` functions at the bottom
 //! implement it over scripted bytes for tests.
 
 #![forbid(unsafe_code)]
@@ -1086,7 +1086,7 @@ pub struct XmlConfig {
 }
 
 fn xml_find(t: u8, needle: &[u8], buf: Option<&[u8]>, nest: i32) -> Option<usize> {
-    openfrustivpn_xml::xml_find(t as std::ffi::c_char, Some(needle), buf, nest)
+    frustivpn_xml::xml_find(t as std::ffi::c_char, Some(needle), buf, nest)
 }
 
 /// `xml_get(xml_find(...))`: the quoted value at the start of `buf`.

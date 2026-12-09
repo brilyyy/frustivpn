@@ -1,4 +1,4 @@
-bin.name = "openfortivpn"
+bin.name = "frustivpn"
 args = ["vpn-gateway:8443", "--username=", "--password=", "--user-cert=cert.pem", "--user-key=key.pem"]
 status.code = 1
 fs.sandbox = true

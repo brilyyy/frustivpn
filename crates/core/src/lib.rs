@@ -1,4 +1,4 @@
-//! openfortivpn as a library. Rules for every module: no `process::exit`, no direct
+//! frustivpn as a library. Rules for every module: no `process::exit`, no direct
 //! printing outside `log`, user prompts only through the `Ui` trait, and cancellation through
 //! a handle instead of signals, so a GUI can drive it.
 

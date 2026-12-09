@@ -51,7 +51,7 @@ const ADDRESS_CONTROL_CHECKSUM: u16 = 0x3de3;
 static NEED_FLAG_SEQUENCE: AtomicBool = AtomicBool::new(false);
 
 /// What `init_hdlc` does to the state `hdlc_encode` reads. `init_hdlc` itself stays in C (it returns
-/// nothing), so nothing calls this yet; openfrustivpn-core will.
+/// nothing), so nothing calls this yet; frustivpn-core will.
 pub fn set_need_flag_sequence(need: bool) {
     NEED_FLAG_SEQUENCE.store(need, Ordering::Relaxed);
 }

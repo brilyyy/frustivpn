@@ -1,5 +1,5 @@
 //! userinput.c I/O: password prompt (terminal or pinentry/Assuan) and the cookie read from stdin.
-//! The pure helpers (uri escape/unescape, response parsing) are `openfrustivpn_userinput`.
+//! The pure helpers (uri escape/unescape, response parsing) are `frustivpn_userinput`.
 
 use std::ffi::OsStr;
 use std::io::{Read, Write};
@@ -9,7 +9,7 @@ use std::process::{Command, Stdio};
 use crate::config::strerror;
 use crate::log::encode;
 use crate::log_error;
-use openfrustivpn_userinput::{shim_pinentry_parse, shim_uri_escape};
+use frustivpn_userinput::{shim_pinentry_parse, shim_uri_escape};
 
 /// How the library asks the user for a secret; a GUI implements its own.
 pub trait Ui: Send + Sync {

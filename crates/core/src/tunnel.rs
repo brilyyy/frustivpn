@@ -373,7 +373,7 @@ impl TlsErr {
 pub fn err_ssl_str(e: &TlsErr) -> String {
     match e.code {
         ERR_TLS_SEE_ERRNO | ERR_TLS_SEE_TLSERR => e.detail.clone(),
-        c => openfrustivpn_http::err_ssl_str_static(c).to_string(),
+        c => frustivpn_http::err_ssl_str_static(c).to_string(),
     }
 }
 
@@ -549,7 +549,7 @@ fn strtoul10(s: &str) -> u64 {
 
 /// `inet_addr` (shorthand and octal/hex forms included).
 fn inet_addr(s: &[u8]) -> u32 {
-    openfrustivpn_http::inet_addr(s)
+    frustivpn_http::inet_addr(s)
 }
 
 /// Closes the fd on drop unless taken.
@@ -1710,11 +1710,11 @@ ipcp-accept-remote logfd 2"
         c.pppd_use_peerdns = 1;
         c.pppd_log = Some(b"/tmp/l".to_vec());
         c.pppd_plugin = Some(b"p.so".to_vec());
-        c.pppd_ipparam = Some(b"openfortivpn".to_vec());
+        c.pppd_ipparam = Some(b"frustivpn".to_vec());
         c.pppd_ifname = Some(b"ppp9".to_vec());
         assert_eq!(
             pppd_args(&c).join(&b' '),
-            b"/usr/sbin/pppd call vpn usepeerdns debug logfile /tmp/l plugin p.so ipparam openfortivpn ifname ppp9"
+            b"/usr/sbin/pppd call vpn usepeerdns debug logfile /tmp/l plugin p.so ipparam frustivpn ifname ppp9"
                 .to_vec()
         );
     }

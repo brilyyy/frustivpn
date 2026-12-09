@@ -1,6 +1,6 @@
 [package]
-name = "openfrustivpn-core"
-description = "openfrustivpn tunnel/session logic as a library (used by the CLI, and later a GUI)"
+name = "frustivpn-core"
+description = "frustivpn tunnel/session logic as a library (used by the CLI, and later a GUI)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,13 +11,13 @@ openssl = { workspace = true }
 libc = { workspace = true }
 openssl-sys = "0.9"
 foreign-types = "0.3"
-openfrustivpn-config.workspace = true
-openfrustivpn-hdlc.workspace = true
-openfrustivpn-http.workspace = true
-openfrustivpn-ipv4.workspace = true
-openfrustivpn-saml.workspace = true
-openfrustivpn-userinput.workspace = true
-openfrustivpn-xml.workspace = true
+frustivpn-config.workspace = true
+frustivpn-hdlc.workspace = true
+frustivpn-http.workspace = true
+frustivpn-ipv4.workspace = true
+frustivpn-saml.workspace = true
+frustivpn-userinput.workspace = true
+frustivpn-xml.workspace = true
 
 [lints]
 workspace = true

@@ -115,7 +115,7 @@ fn process_request<H: Cancel>(
             }
             Err(e) => {
                 log(Level::Error, &format!("Bad request: {}", errstr(&e)));
-                let r = openfrustivpn_saml::status_response(
+                let r = frustivpn_saml::status_response(
                     "Invalid redirect response from Fortinet server. VPN could not be established.",
                 );
                 write_response(s, &r, log);
@@ -123,7 +123,7 @@ fn process_request<H: Cancel>(
             }
         }
     };
-    let p = openfrustivpn_saml::process_request(&buf[..n]);
+    let p = frustivpn_saml::process_request(&buf[..n]);
     if let Some(e) = p.error {
         log(Level::Error, e);
     }

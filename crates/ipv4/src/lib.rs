@@ -2,7 +2,7 @@
 //!
 //! The idiomatic functions (`get_route_netstat`, `get_route_proc`, `show_route`, `err_ipv4_str`,
 //! `add_text_route`, `add_split_route`, `resolv_add`, `resolv_del`, `inet_addr`, `inet_ntoa`) are
-//! what `openfrustivpn-core` calls; the `shim_*` functions are thin adapters with the C signatures.
+//! what `frustivpn-core` calls; the `shim_*` functions are thin adapters with the C signatures.
 //!
 //! Addresses are the raw `s_addr` of C (network-order bytes held in a `u32`, so `10.0.0.1` is
 //! `u32::from_ne_bytes([10, 0, 0, 1])`), because the C compares and masks them in that form.
@@ -454,7 +454,7 @@ fn parse_proc(table: &[u8], route: &mut Route, rtdest: u32, rtmask: u32) -> Pars
 // ---------------------------------------------------------------- split routes
 
 /// `add_text_route`: the new `pppd_ipparam` (`None` = it was NULL). Appends `,dest/mask/gw`
-/// when the parameter starts with `openfortivpn` and none of the three is NULL.
+/// when the parameter starts with `frustivpn` and none of the three is NULL.
 pub fn add_text_route(
     ipparam: Option<&[u8]>,
     dest: Option<&[u8]>,
@@ -462,7 +462,7 @@ pub fn add_text_route(
     gw: Option<&[u8]>,
 ) -> Option<Vec<u8>> {
     let mut p = ipparam?.to_vec();
-    if let (true, Some(d), Some(m), Some(g)) = (p.starts_with(b"openfortivpn"), dest, mask, gw) {
+    if let (true, Some(d), Some(m), Some(g)) = (p.starts_with(b"frustivpn"), dest, mask, gw) {
         for part in [&b","[..], d, b"/", m, b"/", g] {
             p.extend_from_slice(part);
         }
@@ -963,13 +963,13 @@ mod tests {
         );
         assert_eq!(
             add_text_route(
-                Some(b"openfortivpn"),
+                Some(b"frustivpn"),
                 Some(b"1.1.1.0"),
                 Some(b"255.255.255.0"),
                 Some(b"2.2.2.2")
             )
             .unwrap(),
-            b"openfortivpn,1.1.1.0/255.255.255.0/2.2.2.2"
+            b"frustivpn,1.1.1.0/255.255.255.0/2.2.2.2"
         );
         assert_eq!(
             add_text_route(Some(b"other"), Some(b"a"), Some(b"b"), Some(b"c")).unwrap(),

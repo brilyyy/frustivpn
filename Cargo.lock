@@ -217,6 +217,65 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00b0228411908ca8685dba7fc2cdd70ec9990a6e753e89b6ac91a84c40fbaf4b"
 
 [[package]]
+name = "frustivpn"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "frustivpn-config",
+ "frustivpn-core",
+ "libc",
+ "trycmd",
+]
+
+[[package]]
+name = "frustivpn-config"
+version = "0.1.0"
+
+[[package]]
+name = "frustivpn-core"
+version = "0.1.0"
+dependencies = [
+ "foreign-types",
+ "frustivpn-config",
+ "frustivpn-hdlc",
+ "frustivpn-http",
+ "frustivpn-ipv4",
+ "frustivpn-saml",
+ "frustivpn-userinput",
+ "frustivpn-xml",
+ "libc",
+ "openssl",
+ "openssl-sys",
+]
+
+[[package]]
+name = "frustivpn-hdlc"
+version = "0.1.0"
+
+[[package]]
+name = "frustivpn-http"
+version = "0.1.0"
+dependencies = [
+ "frustivpn-xml",
+]
+
+[[package]]
+name = "frustivpn-ipv4"
+version = "0.1.0"
+
+[[package]]
+name = "frustivpn-saml"
+version = "0.1.0"
+
+[[package]]
+name = "frustivpn-userinput"
+version = "0.1.0"
+
+[[package]]
+name = "frustivpn-xml"
+version = "0.1.0"
+
+[[package]]
 name = "glob"
 version = "0.3.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -295,65 +354,6 @@ name = "once_cell_polyfill"
 version = "1.70.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
-
-[[package]]
-name = "openfrustivpn"
-version = "0.1.0"
-dependencies = [
- "clap",
- "libc",
- "openfrustivpn-config",
- "openfrustivpn-core",
- "trycmd",
-]
-
-[[package]]
-name = "openfrustivpn-config"
-version = "0.1.0"
-
-[[package]]
-name = "openfrustivpn-core"
-version = "0.1.0"
-dependencies = [
- "foreign-types",
- "libc",
- "openfrustivpn-config",
- "openfrustivpn-hdlc",
- "openfrustivpn-http",
- "openfrustivpn-ipv4",
- "openfrustivpn-saml",
- "openfrustivpn-userinput",
- "openfrustivpn-xml",
- "openssl",
- "openssl-sys",
-]
-
-[[package]]
-name = "openfrustivpn-hdlc"
-version = "0.1.0"
-
-[[package]]
-name = "openfrustivpn-http"
-version = "0.1.0"
-dependencies = [
- "openfrustivpn-xml",
-]
-
-[[package]]
-name = "openfrustivpn-ipv4"
-version = "0.1.0"
-
-[[package]]
-name = "openfrustivpn-saml"
-version = "0.1.0"
-
-[[package]]
-name = "openfrustivpn-userinput"
-version = "0.1.0"
-
-[[package]]
-name = "openfrustivpn-xml"
-version = "0.1.0"
 
 [[package]]
 name = "openssl"

@@ -1,7 +1,7 @@
 //! Usage and help text of main.c (macOS build: pppd, OpenSSL 3), generated from the C macros.
 
 pub const SUMMARY: &str = r#"Client for PPP+TLS VPN tunnel services.
-openfortivpn connects to a VPN by setting up a tunnel to the gateway at
+frustivpn connects to a VPN by setting up a tunnel to the gateway at
 <host>:<port>. It spawns a pppd process and operates the communication between
 the gateway and this process.
 
@@ -11,7 +11,7 @@ pub const P1: &str = r#"Options:
   -h --help                     Show this help message and exit.
   --version                     Show version and exit.
   -c <file>, --config=<file>    Specify a custom configuration file (default:
-                                /usr/local/etc/openfortivpn/config).
+                                /usr/local/etc/frustivpn/config).
   -u <user>, --username=<user>  VPN account username.
   -p <pass>, --password=<pass>  VPN account password.
   --cookie=<cookie>             A valid session cookie (SVPNCOOKIE).
@@ -24,14 +24,14 @@ pub const P1: &str = r#"Options:
   --pinentry=<program>          Use the program to supply a secret instead of asking for it.
   --realm=<realm>               Use specified authentication realm.
   --ifname=<interface>          Bind to interface.
-  --set-routes=[01]             Set if openfortivpn should configure routes
+  --set-routes=[01]             Set if frustivpn should configure routes
                                 when tunnel is up.
   --sni=<sni>                   Specify a different server name (SNI) than the host argument
                                 during TLS handshake.
   --no-routes                   Do not configure routes, same as --set-routes=0.
   --half-internet-routes=[01]   Add two 0.0.0.0/1 and 128.0.0.0/1 routes with higher
                                 priority instead of replacing the default route.
-  --set-dns=[01]                Set if openfortivpn should add DNS name servers
+  --set-dns=[01]                Set if frustivpn should add DNS name servers
                                 and domain search list in /etc/resolv.conf.
                                 If installed resolvconf is used for the update.
   --no-dns                      Do not reconfigure DNS, same as --set-dns=0.
@@ -97,7 +97,7 @@ pub const CONFIG: &str = r#"
 Configuration file:
   Options can be taken from a configuration file. Options passed in the
   command line will override those from the configuration file, though. The
-  default configuration file is /usr/local/etc/openfortivpn/config,
+  default configuration file is /usr/local/etc/frustivpn/config,
   but this can be set using the -c option.
   A simple configuration file example looks like:
       # this is a comment
@@ -107,29 +107,29 @@ Configuration file:
       password = bar
       trusted-cert = certificatedigest4daa8c5fe6c...
       trusted-cert = othercertificatedigest6631bf...
-  For a full-featured configuration see man openfortivpn(1).
+  For a full-featured configuration see man frustivpn(1).
 "#;
 
 pub const RESOLVCONF_HELP: &str = r#"  --use-resolvconf=[01]         If possible use resolvconf to update /etc/resolv.conf.
 "#;
 
-pub const USAGE_A: &str = r#"Usage: openfortivpn [<host>[:<port>]] [-u <user>] [-p <pass>]
-                    [--cookie=<cookie>] [--cookie-on-stdin] [--saml-login]
-                    [--otp=<otp>] [--otp-delay=<delay>] [--otp-prompt=<prompt>]
-                    [--pinentry=<program>] [--realm=<realm>]
-                    [--ifname=<ifname>] [--set-routes=<0|1>]
-                    [--half-internet-routes=<0|1>] [--set-dns=<0|1>]
-                    [--pppd-use-peerdns=<0|1>] [--pppd-log=<file>]
-                    [--pppd-ifname=<string>] [--pppd-ipparam=<string>]
-                    [--pppd-call=<name>] [--pppd-plugin=<file>]
-                    [--pppd-accept-remote=<0|1>]
-                    "#;
+pub const USAGE_A: &str = r#"Usage: frustivpn [<host>[:<port>]] [-u <user>] [-p <pass>]
+                 [--cookie=<cookie>] [--cookie-on-stdin] [--saml-login]
+                 [--otp=<otp>] [--otp-delay=<delay>] [--otp-prompt=<prompt>]
+                 [--pinentry=<program>] [--realm=<realm>]
+                 [--ifname=<ifname>] [--set-routes=<0|1>]
+                 [--half-internet-routes=<0|1>] [--set-dns=<0|1>]
+                 [--pppd-use-peerdns=<0|1>] [--pppd-log=<file>]
+                 [--pppd-ifname=<string>] [--pppd-ipparam=<string>]
+                 [--pppd-call=<name>] [--pppd-plugin=<file>]
+                 [--pppd-accept-remote=<0|1>]
+                 "#;
 
 pub const USAGE_B: &str = r#"[--ca-file=<file>]
-                    [--user-cert=<file>] [--user-key=<file>]
-                    [--use-syslog] [--trusted-cert=<digest>]
-                    [--persistent=<interval>] [-c <file>] [-v|-q]
-       openfortivpn --help
-       openfortivpn --version
+                 [--user-cert=<file>] [--user-key=<file>]
+                 [--use-syslog] [--trusted-cert=<digest>]
+                 [--persistent=<interval>] [-c <file>] [-v|-q]
+       frustivpn --help
+       frustivpn --version
 
 "#;

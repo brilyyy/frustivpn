@@ -5,7 +5,7 @@ use std::os::unix::ffi::OsStringExt;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-const BIN: &str = env!("CARGO_BIN_EXE_openfortivpn");
+const BIN: &str = env!("CARGO_BIN_EXE_frustivpn");
 
 fn ps_args(pid: u32) -> String {
     let out = Command::new("ps")

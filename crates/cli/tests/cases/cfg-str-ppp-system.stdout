@@ -1,5 +1,5 @@
 DEBUG:  ATTENTION: the output contains sensitive information such as the THE CLEAR TEXT PASSWORD.
-DEBUG:  openfortivpn 1.24.2
+DEBUG:  frustivpn 1.24.2
 DEBUG:  revision unavailable
 WARN:   Ignoring option "ppp-system" in the config file.
 DEBUG:  Loaded configuration file "c.conf".

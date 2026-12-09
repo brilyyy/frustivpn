@@ -1,20 +1,20 @@
 [package]
-name = "openfrustivpn"
-description = "openfortivpn-compatible CLI in Rust"
+name = "frustivpn"
+description = "openfortivpn-compatible VPN client CLI in Rust"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
 [[bin]]
-name = "openfortivpn"
+name = "frustivpn"
 path = "src/main.rs"
 
 [dependencies]
 clap = "4"
 libc = { workspace = true }
-openfrustivpn-config.workspace = true
-openfrustivpn-core.workspace = true
+frustivpn-config.workspace = true
+frustivpn-core.workspace = true
 
 [dev-dependencies]
 trycmd = "1.2.1"

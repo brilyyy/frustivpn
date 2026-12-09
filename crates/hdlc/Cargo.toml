@@ -1,6 +1,6 @@
 [package]
-name = "openfrustivpn-hdlc"
-description = "PPP HDLC framing for openfrustivpn"
+name = "frustivpn-hdlc"
+description = "PPP HDLC framing for frustivpn"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

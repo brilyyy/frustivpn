@@ -1,4 +1,4 @@
-bin.name = "openfortivpn"
+bin.name = "frustivpn"
 args = ["-z"]
 status.code = 1
 fs.sandbox = true

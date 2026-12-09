@@ -1,3 +1,3 @@
 WARN:   You should not pass the password on the command line. Type it interactively or use a configuration file instead.
-WARN:   Could not load configuration file "/usr/local/etc/openfortivpn/config" (No such file or directory).
+WARN:   Could not load configuration file "/usr/local/etc/frustivpn/config" (No such file or directory).
 ERROR:  Specify a valid port.

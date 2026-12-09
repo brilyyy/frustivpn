@@ -4,21 +4,21 @@
 use std::process::ExitCode;
 
 use clap::Command;
-use openfrustivpn_core::config::{
+use frustivpn_core::config::{
     COOKIE_SIZE, Config, GATEWAY_HOST_SIZE, HAVE_RESOLVCONF, IF_NAMESIZE, OTP_SIZE, PASSWORD_SIZE,
     PEM_PASSPHRASE_SIZE, REALM_SIZE, USERNAME_SIZE, cap, load_config, strerror, strtol0,
 };
-use openfrustivpn_core::log::{
+use frustivpn_core::log::{
     B, decode, decrease_verbosity, encode, increase_verbosity, init_logging, set_syslog,
 };
-use openfrustivpn_core::userinput::{TerminalUi, Ui, read_from_stdin};
-use openfrustivpn_core::{log_debug, log_debug_all, log_error, log_warn};
+use frustivpn_core::userinput::{TerminalUi, Ui, read_from_stdin};
+use frustivpn_core::{log_debug, log_debug_all, log_error, log_warn};
 
 use crate::getopt::{Getopt, HasArg, Kind, LongOpt, Step};
 use crate::{session, text};
 
 /// The command `units::dispatch` gets: argv is read by `run`, not by clap.
-pub const ROOT: &str = "openfortivpn";
+pub const ROOT: &str = "frustivpn";
 const VERSION: &str = "1.24.2";
 const REVISION: &str = "unavailable";
 const SYSCONFDIR: &str = "/usr/local/etc";
@@ -145,7 +145,7 @@ fn with_cookie_prefix(input: &[u8]) -> Vec<u8> {
 }
 
 fn tob(s: &[u8]) -> i32 {
-    openfrustivpn_config::strtob(Some(s))
+    frustivpn_config::strtob(Some(s))
 }
 
 /// A boolean option: warns and keeps the old value when the text is not one.
@@ -178,7 +178,7 @@ pub fn run(args: Vec<Vec<u8>>) -> ExitCode {
 /// Everything in main.c up to the root check (which is the last step, and returns on failure).
 fn parse_and_prepare(args: &[String]) -> Result<Config, End> {
     let mut ret = 1;
-    let mut config_file = format!("{SYSCONFDIR}/openfortivpn/config").into_bytes();
+    let mut config_file = format!("{SYSCONFDIR}/frustivpn/config").into_bytes();
     let mut cfg = Config::with_defaults();
     let mut cli_cfg = Config::default();
     let long = long_options();
@@ -236,7 +236,7 @@ fn parse_and_prepare(args: &[String]) -> Result<Config, End> {
                     "realm" => cli_cfg.realm = cap(o, REALM_SIZE),
                     "trusted-cert" => cli_cfg.add_trusted_cert(o),
                     "cipher-list" => cli_cfg.cipher_list = Some(o.to_vec()),
-                    "min-tls" => match openfrustivpn_config::parse_min_tls(Some(o)) {
+                    "min-tls" => match frustivpn_config::parse_min_tls(Some(o)) {
                         -1 => log_warn!("Bad min-tls option: \"{}\"\n", B(o)),
                         v => cli_cfg.min_tls = v,
                     },
@@ -319,7 +319,7 @@ fn parse_and_prepare(args: &[String]) -> Result<Config, End> {
     log_debug_all!(
         "ATTENTION: the output contains sensitive information such as the THE CLEAR TEXT PASSWORD.\n"
     );
-    log_debug!("openfortivpn {VERSION}\n");
+    log_debug!("frustivpn {VERSION}\n");
     if REVISION[1..] != *VERSION {
         log_debug!("revision {REVISION}\n");
     }

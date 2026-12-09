@@ -6,7 +6,7 @@ use std::net::Ipv4Addr;
 
 use crate::log::B;
 use crate::{log_error, log_warn};
-use openfrustivpn_config::{parse_min_tls, strtob};
+use frustivpn_config::{parse_min_tls, strtob};
 
 pub const GATEWAY_HOST_SIZE: usize = 253;
 pub const USERNAME_SIZE: usize = 64;

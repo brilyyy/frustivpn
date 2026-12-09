@@ -84,7 +84,7 @@ impl<'a> Getopt<'a> {
     fn warn(&self, msg: &str) {
         use std::io::Write;
         let line = format!("{}: {msg}\n", self.prog);
-        let _ = std::io::stderr().write_all(&openfrustivpn_core::log::decode(&line));
+        let _ = std::io::stderr().write_all(&frustivpn_core::log::decode(&line));
     }
 
     /// `None` at the end of the options.

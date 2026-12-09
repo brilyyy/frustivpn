@@ -2,6 +2,6 @@
 #[test]
 fn app_cases() {
     trycmd::TestCases::new()
-        .register_bin("openfortivpn", trycmd::cargo::cargo_bin!("openfortivpn"))
+        .register_bin("frustivpn", trycmd::cargo::cargo_bin!("frustivpn"))
         .case("tests/cases/*.toml");
 }

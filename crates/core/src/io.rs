@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Condvar, Mutex};
 use std::time::Duration;
 
-use openfrustivpn_hdlc::{hdlc_decode, hdlc_encode, set_need_flag_sequence};
+use frustivpn_hdlc::{hdlc_decode, hdlc_encode, set_need_flag_sequence};
 
 use crate::config::strerror;
 use crate::log::{self, B};
