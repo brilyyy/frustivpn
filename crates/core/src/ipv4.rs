@@ -1304,6 +1304,7 @@ default            192.168.0.1        UGScg                 en0\n\
         (cfg, ip4)
     }
 
+    #[cfg(not(windows))] // the fake table and expected commands are /sbin/route and netstat text
     #[test]
     fn set_then_restore_default_route() {
         with_fake(table(false));
@@ -1329,6 +1330,7 @@ default            192.168.0.1        UGScg                 en0\n\
         );
     }
 
+    #[cfg(not(windows))] // the fake table and expected commands are /sbin/route and netstat text
     #[test]
     fn set_then_restore_half_internet_routes() {
         with_fake(table(false));
@@ -1349,6 +1351,7 @@ default            192.168.0.1        UGScg                 en0\n\
         );
     }
 
+    #[cfg(not(windows))] // the fake table and expected commands are /sbin/route and netstat text
     #[test]
     fn set_then_restore_split_routes() {
         with_fake(table(false));
@@ -1383,6 +1386,7 @@ default            192.168.0.1        UGScg                 en0\n\
         );
     }
 
+    #[cfg(not(windows))] // the fake table and expected commands are /sbin/route and netstat text
     #[test]
     fn protect_fails_without_a_default_route() {
         let lan_only: Vec<u8> = table(false)
@@ -1406,6 +1410,7 @@ default            192.168.0.1        UGScg                 en0\n\
         assert!(calls().is_empty());
     }
 
+    #[cfg(not(windows))] // the fake table and expected commands are /sbin/route and netstat text
     #[test]
     fn protect_records_the_backup_and_gateway_routes() {
         with_fake(table(false));
@@ -1422,6 +1427,7 @@ default            192.168.0.1        UGScg                 en0\n\
         );
     }
 
+    #[cfg(not(windows))] // the fake table and expected commands are /sbin/route and netstat text
     #[test]
     fn drop_wrong_route_deletes_a_gateway_route_via_ppp() {
         with_fake(table(true));
@@ -1434,6 +1440,7 @@ default            192.168.0.1        UGScg                 en0\n\
         assert_eq!(ip4.gtw_rt.iface, None);
     }
 
+    #[cfg(not(windows))] // the fake table and expected commands are /sbin/route and netstat text
     #[test]
     fn drop_wrong_route_leaves_a_clean_table_alone() {
         with_fake(table(false));
