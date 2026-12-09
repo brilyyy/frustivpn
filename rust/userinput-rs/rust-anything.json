@@ -1,0 +1,132 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "reference/src/shim_userinput.c",
+  "language": "c",
+  "kind": "c-abi",
+  "crate_name": "userinput-rs",
+  "exports": [
+    {
+      "name": "shim_uri_escape",
+      "file": "reference/src/shim_userinput.c",
+      "line": 6,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        },
+        {
+          "name": "out",
+          "ts_type": "buffer",
+          "optional": false,
+          "rest": false,
+          "native_type": "unsigned char*"
+        },
+        {
+          "name": "out_len",
+          "ts_type": "len:1",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "int shim_uri_escape(const char *s, unsigned char *out, size_t out_len)"
+    },
+    {
+      "name": "shim_uri_unescape",
+      "file": "reference/src/shim_userinput.c",
+      "line": 23,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "const char*"
+        },
+        {
+          "name": "out",
+          "ts_type": "buffer",
+          "optional": false,
+          "rest": false,
+          "native_type": "unsigned char*"
+        },
+        {
+          "name": "out_len",
+          "ts_type": "len:1",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "int shim_uri_unescape(const char *s, unsigned char *out, size_t out_len)"
+    },
+    {
+      "name": "shim_pinentry_parse",
+      "file": "reference/src/shim_userinput.c",
+      "line": 41,
+      "params": [
+        {
+          "name": "line",
+          "ts_type": "bytes",
+          "optional": false,
+          "rest": false,
+          "native_type": "const unsigned char*"
+        },
+        {
+          "name": "line_len",
+          "ts_type": "len:0",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        },
+        {
+          "name": "out",
+          "ts_type": "buffer",
+          "optional": false,
+          "rest": false,
+          "native_type": "unsigned char*"
+        },
+        {
+          "name": "out_len",
+          "ts_type": "len:2",
+          "optional": false,
+          "rest": false,
+          "native_type": "size_t"
+        },
+        {
+          "name": "str_len",
+          "ts_type": "out",
+          "optional": false,
+          "rest": false,
+          "native_type": "int*"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "int shim_pinentry_parse(const unsigned char *line, size_t line_len, unsigned char *out, size_t out_len, int *str_len)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "end_state": "scaffold"
+}
