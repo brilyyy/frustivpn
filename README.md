@@ -89,3 +89,7 @@ Before sending a change, run `just check` (`cargo fmt --check` and `cargo clippy
 Every `unsafe` block needs a specific `// SAFETY:` comment and every `#[allow]` a `reason`.
 `deny.toml` holds the `cargo deny` supply-chain rules (`just audit`). Version bumps also change
 the `frustivpn <version>` line in the recorded CLI cases.
+
+## License
+
+GPL-3.0-or-later, the same as openfortivpn, which this is a port of. See [LICENSE](LICENSE).

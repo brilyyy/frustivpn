@@ -2,6 +2,7 @@
 name = "frustivpn-config"
 description = "Config value parsing for frustivpn"
 version.workspace = true
+license.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true

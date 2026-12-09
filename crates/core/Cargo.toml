@@ -2,6 +2,7 @@
 name = "frustivpn-core"
 description = "frustivpn tunnel/session logic as a library (used by the CLI, and later a GUI)"
 version.workspace = true
+license.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
