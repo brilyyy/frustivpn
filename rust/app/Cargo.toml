@@ -11,3 +11,10 @@ path = "src/main.rs"
 
 [dependencies]
 clap = "4"
+config-rs = { path = "../config-rs" }
+fortivpn-core = { path = "../core" }
+libc = { workspace = true }
+
+[features]
+# On once `fortivpn_core::tunnel::{Handle, run_tunnel}` exist.
+tunnel = []

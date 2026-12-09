@@ -2,5 +2,15 @@
   "schema": "rust-anything/front-door@1",
   "name": "openfortivpn",
   "commands": [],
-  "units": []
+  "units": [
+    {
+      "name": "config",
+      "crate": "config-rs",
+      "path": "../config-rs",
+      "commands": [
+        "openfortivpn"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_CONFIG"
+    }
+  ]
 }
