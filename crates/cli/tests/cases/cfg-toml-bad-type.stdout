@@ -1,5 +1,5 @@
 DEBUG:  ATTENTION: the output contains sensitive information such as the THE CLEAR TEXT PASSWORD.
-DEBUG:  frustivpn 0.1.1
+DEBUG:  frustivpn 0.2.0
 DEBUG:  revision unavailable
 WARN:   Bad line in configuration file: "port" has an unsupported type.
 WARN:   Bad line in configuration file: "realm" has an unsupported type.
