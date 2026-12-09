@@ -270,6 +270,10 @@ pub fn find_header(res: &[u8], header: &[u8]) -> Option<usize> {
         if line > res.len() {
             return None;
         }
+        // An empty header matches the current line before the C looks for its end (head_len 0).
+        if header.is_empty() {
+            return Some(line);
+        }
         let eol = find_sub(res, b"\r\n", line)?;
         let line_len = eol - line;
         if line_len >= header.len() && res[line..line + header.len()].eq_ignore_ascii_case(header) {
