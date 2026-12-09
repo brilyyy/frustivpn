@@ -1,4 +1,5 @@
 //! The built binary: `-p` is hidden from `ps`, and non-UTF-8 credentials keep their bytes.
+#![cfg(unix)] // the recorded cases and argv scrubbing are unix-only
 
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStringExt;

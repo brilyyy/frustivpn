@@ -20,3 +20,8 @@ pub mod saml;
 pub mod tunnel;
 /// userinput.c I/O: password prompt, pinentry; the Ui trait
 pub mod userinput;
+/// Windows backend: userspace PPP (`frustivpn-ppp`) over a Wintun adapter, in place of pppd
+#[cfg(windows)]
+pub mod winnet;
+#[cfg(windows)]
+pub mod winppp;

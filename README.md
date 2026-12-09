@@ -92,6 +92,20 @@ the `frustivpn <version>` line in the recorded CLI cases.
 
 CI (`.github/workflows/ci.yml`) runs fmt, clippy, tests and `cargo deny` on Linux and macOS. Pushing a tag `vX.Y.Z` that matches `Cargo.toml` runs `release.yml`: it builds macOS (arm64) and Linux (x86_64) archives with the three binaries and publishes them, with checksums and the CHANGELOG section, as a GitHub release.
 
+## Windows
+
+`frustivpn.exe` (CLI only; there is no daemon on Windows) has no pppd to lean on, so PPP (LCP and
+IPCP) runs inside the program and IP packets go through a [Wintun](https://www.wintun.net/) adapter
+named `frustivpn`. Put `wintun.dll` next to `frustivpn.exe` (the release zip does) and run it from
+an elevated prompt (Administrator). The default config is `%ProgramData%\frustivpn\config.toml`.
+Routes are set with `route.exe` and DNS with `netsh`. Not supported on Windows: the `pppd-*`
+options, `use-resolvconf`, `--ifname`, `use-syslog`, the boxed password prompt and the DNS search
+suffix. Build with OpenSSL from vcpkg (`vcpkg install openssl:x64-windows-static-md`, then
+`VCPKGRS_TRIPLET=x64-windows-static-md cargo build --release -p frustivpn`).
+
+**Status:** it builds and passes clippy for `x86_64-pc-windows-msvc`, but it has not yet been run
+against a real gateway; expect to debug the first connection.
+
 ## Daemon
 
 `frustivpnd` runs as root (launchd on macOS, systemd on Linux) and owns the tunnel; front ends such

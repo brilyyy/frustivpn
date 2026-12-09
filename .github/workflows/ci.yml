@@ -37,6 +37,24 @@ jobs:
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
 
+  windows:
+    runs-on: windows-latest
+    env:
+      VCPKGRS_TRIPLET: x64-windows-static-md
+      VCPKG_ROOT: C:\vcpkg
+    # The daemon is unix-only, so the Windows build is the CLI and the crates under it.
+    steps:
+      - uses: actions/checkout@v4
+      - run: vcpkg install openssl:x64-windows-static-md
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: clippy
+        run: cargo clippy --locked --all-targets -p frustivpn -p frustivpn-core -p frustivpn-ppp -p frustivpn-config -p frustivpn-hdlc -p frustivpn-http -p frustivpn-ipv4 -p frustivpn-saml -p frustivpn-userinput -p frustivpn-xml -- -D warnings
+      - name: test
+        run: cargo test --locked -p frustivpn -p frustivpn-core -p frustivpn-ppp -p frustivpn-config -p frustivpn-hdlc -p frustivpn-http -p frustivpn-ipv4 -p frustivpn-saml -p frustivpn-userinput -p frustivpn-xml
+
   deny:
     runs-on: ubuntu-latest
     steps:

@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Windows (`x86_64-pc-windows-msvc`) support for `frustivpn.exe`: userspace PPP (`frustivpn-ppp`) over a Wintun adapter instead of pppd, routes through IP Helper and `route.exe`, DNS through `netsh`, Ctrl+C handling and an Administrator check. The CI has a Windows job and the release workflow publishes a zip with `wintun.dll`. Not yet tried against a real gateway.
+
 ## [0.4.0] - 2026-12-10
 
 ### Removed

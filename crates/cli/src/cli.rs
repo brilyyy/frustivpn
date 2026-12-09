@@ -1,7 +1,6 @@
 //! main.c: the command line, the config file, the checks, and the hand-off to the tunnel.
 
 use std::ffi::OsString;
-use std::os::unix::ffi::OsStrExt;
 use std::process::ExitCode;
 
 use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
@@ -17,6 +16,7 @@ use crate::session;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const REVISION: &str = "unavailable";
+#[cfg(unix)]
 const SYSCONFDIR: &str = "/usr/local/etc";
 
 const ABOUT: &str = "Client for PPP+TLS VPN tunnel services.\n\
@@ -345,7 +345,14 @@ fn sysconfdir() -> String {
     {
         return d;
     }
-    SYSCONFDIR.to_string()
+    #[cfg(unix)]
+    {
+        SYSCONFDIR.to_string()
+    }
+    #[cfg(windows)]
+    {
+        std::env::var("ProgramData").unwrap_or_else(|_| "C:\\ProgramData".to_owned())
+    }
 }
 
 /// The values of an option, in the order given.
@@ -353,7 +360,7 @@ fn vals<'a>(m: &'a ArgMatches, id: &str) -> impl Iterator<Item = &'a [u8]> {
     m.get_many::<OsString>(id)
         .into_iter()
         .flatten()
-        .map(|s| s.as_bytes())
+        .map(|s| s.as_encoded_bytes())
 }
 
 /// Hides a `-p`/`--password` value from `ps` in every spelling getopt accepted: `-p X`,
@@ -364,7 +371,7 @@ fn scrub_password(args: &[OsString], pw: &[u8]) {
             .is_some_and(|n| !n.is_empty() && b"password".starts_with(n))
     };
     for (i, a) in args.iter().enumerate() {
-        let a = a.as_bytes();
+        let a = a.as_encoded_bytes();
         let at = if a.starts_with(b"--") {
             a.iter()
                 .position(|&c| c == b'=')
@@ -374,7 +381,7 @@ fn scrub_password(args: &[OsString], pw: &[u8]) {
             Some(2)
         } else if a == pw
             && i > 0
-            && (args[i - 1].as_bytes() == b"-p" || long_of(args[i - 1].as_bytes()))
+            && (args[i - 1].as_encoded_bytes() == b"-p" || long_of(args[i - 1].as_encoded_bytes()))
         {
             Some(0)
         } else {
@@ -474,7 +481,7 @@ fn parse_and_prepare(args: &[OsString]) -> Result<Config, End> {
         .into_iter()
         .flatten()
     {
-        match occ.map(|s| s.as_bytes()).next() {
+        match occ.map(|s| s.as_encoded_bytes()).next() {
             Some(o) => match tob(o) {
                 v if v < 0 => log_warn!("Bad pppd-accept-remote option: \"{}\"\n", B(o)),
                 v => cli_cfg.pppd_accept_remote = v,
@@ -566,7 +573,7 @@ fn parse_and_prepare(args: &[OsString]) -> Result<Config, End> {
         .into_iter()
         .flatten()
     {
-        let given = occ.map(|s| s.as_bytes()).next();
+        let given = occ.map(|s| s.as_encoded_bytes()).next();
         let port = given.map_or(8020, strtol0);
         if !(0..=65535).contains(&port) {
             log_warn!(
@@ -578,7 +585,9 @@ fn parse_and_prepare(args: &[OsString]) -> Result<Config, End> {
         }
     }
 
-    let operand = m.get_one::<OsString>("host").map(|h| h.as_bytes().to_vec());
+    let operand = m
+        .get_one::<OsString>("host")
+        .map(|h| h.as_encoded_bytes().to_vec());
 
     if !cli_cfg.password.is_empty() {
         log_warn!(
@@ -695,9 +704,11 @@ fn parse_and_prepare(args: &[OsString]) -> Result<Config, End> {
         log_debug!("One-time password = \"{}\"\n", B(&cfg.otp));
     }
 
-    // SAFETY: geteuid has no preconditions.
-    if unsafe { libc::geteuid() } != 0 {
+    if !frustivpn_core::plat::is_elevated() {
+        #[cfg(unix)]
         log_error!("This process was not spawned with root privileges, which are required.\n");
+        #[cfg(windows)]
+        log_error!("This process is not elevated: run it as Administrator.\n");
         return Err(End::Exit(1));
     }
     Ok(cfg)

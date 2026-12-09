@@ -19,6 +19,7 @@ use crate::log::B;
 use crate::tunnel::c;
 use crate::{log_debug, log_error, log_info, log_warn};
 
+#[cfg_attr(windows, allow(dead_code, reason = "resolv.conf is unix-only"))]
 const RESOLV_CONF: &str = "/etc/resolv.conf";
 
 /// `struct ipv4_config`. Addresses are `in_addr.s_addr` values (network byte order in memory).
@@ -91,7 +92,12 @@ fn read_route_table() -> Result<Vec<u8>, i32> {
     Ok(buf)
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(windows)]
+fn read_route_table() -> Result<Vec<u8>, i32> {
+    crate::winnet::route_table_text().inspect_err(|&e| ERRNO.with(|x| x.set(e)))
+}
+
+#[cfg(all(unix, not(target_os = "linux")))]
 fn read_route_table() -> Result<Vec<u8>, i32> {
     const NETSTAT_PATH: &str = "/usr/sbin/netstat";
     if !Path::new(NETSTAT_PATH).exists() {
@@ -130,7 +136,7 @@ fn ipv4_get_route(route: &mut Route) -> i32 {
             return code;
         }
     };
-    let ret = if cfg!(target_os = "linux") {
+    let ret = if cfg!(any(target_os = "linux", windows)) {
         ip::get_route_proc(&table, route)
     } else {
         if crate::log::loglevel() >= crate::log::OFV_LOG_DEBUG_DETAILS {
@@ -427,9 +433,20 @@ pub fn route_command(r: &Route, verb: &str) -> (Vec<Vec<u8>>, String) {
 /// Intended difference: the C builds a shell command line for `system()`; this runs
 /// `/sbin/route` directly with the same arguments (no shell, so no quoting issues). The exit
 /// status is ignored as in C.
-#[cfg(not(target_os = "linux"))]
+#[cfg(windows)]
 fn route_cmd(r: &Route, verb: &str) -> i32 {
-    use std::os::unix::ffi::OsStrExt;
+    log_debug!("route {}\n", crate::winnet::route_args(r, verb).join(" "));
+    match crate::winnet::route_exec(r, verb) {
+        Ok(()) => 0,
+        Err(e) => {
+            ERRNO.with(|x| x.set(e));
+            ERR_IPV4_SEE_ERRNO
+        }
+    }
+}
+
+#[cfg(all(unix, not(target_os = "linux")))]
+fn route_cmd(r: &Route, verb: &str) -> i32 {
     if !Path::new("/sbin/route").exists() {
         log_error!("/sbin/route: {}.\n", strerror(libc::ENOENT));
         return 1;
@@ -438,7 +455,7 @@ fn route_cmd(r: &Route, verb: &str) -> i32 {
     log_debug!("{}\n", cmd);
     // system(): the exit status is ignored, only a failure to run counts.
     let mut c = std::process::Command::new("/sbin/route");
-    c.args(args.iter().map(|a| std::ffi::OsStr::from_bytes(a)));
+    c.args(args.iter().map(|a| crate::plat::os_string(a)));
     if crate::log::is_pretty() {
         c.stdout(std::process::Stdio::null());
     }
@@ -766,6 +783,7 @@ fn suffix_line(s: Option<&[u8]>, semicolons_to_spaces: bool) -> Vec<u8> {
 }
 
 /// `RESOLVCONF_PATH`, when the program exists (Linux builds only).
+#[cfg_attr(windows, allow(dead_code, reason = "resolv.conf is unix-only"))]
 fn resolvconf_path(cfg: &Config) -> Option<&'static str> {
     if !crate::config::HAVE_RESOLVCONF || cfg.use_resolvconf == 0 {
         return None;
@@ -781,14 +799,31 @@ pub fn ipv4_add_nameservers_to_resolv_conf(
     ppp_iface: &[u8],
     ip4: &mut Ipv4Config,
 ) -> i32 {
-    if let Some(rc) = resolvconf_path(cfg) {
-        return resolvconf_add(rc, ppp_iface, ip4);
+    #[cfg(windows)]
+    {
+        let _ = (cfg, ppp_iface);
+        if ip4.dns_suffix.is_some() {
+            log_debug!("The DNS suffix is not set on Windows.\n");
+        }
+        match crate::winnet::set_dns(crate::winppp::ADAPTER_NAME, &[ip4.ns1_addr, ip4.ns2_addr]) {
+            Ok(()) => 0,
+            Err(e) => {
+                ERRNO.with(|x| x.set(e));
+                ERR_IPV4_SEE_ERRNO
+            }
+        }
     }
-    add_nameservers(Path::new(RESOLV_CONF), ip4)
+    #[cfg(unix)]
+    {
+        if let Some(rc) = resolvconf_path(cfg) {
+            return resolvconf_add(rc, ppp_iface, ip4);
+        }
+        add_nameservers(Path::new(RESOLV_CONF), ip4)
+    }
 }
 
+#[cfg_attr(windows, allow(dead_code, reason = "resolv.conf is unix-only"))]
 fn resolvconf_add(rc: &str, ppp_iface: &[u8], ip4: &mut Ipv4Config) -> i32 {
-    use std::os::unix::ffi::OsStrExt;
     ip4.ns1_was_there = if ip4.ns1_addr == 0 { -1 } else { 0 };
     ip4.ns2_was_there = if ip4.ns2_addr == 0 { -1 } else { 0 };
     ip4.dns_suffix_was_there = 0;
@@ -797,7 +832,7 @@ fn resolvconf_add(rc: &str, ppp_iface: &[u8], ip4: &mut Ipv4Config) -> i32 {
     log_debug!("resolvconf_call: {} -a \"{}\"\n", rc, B(&name));
     let child = std::process::Command::new(rc)
         .arg("-a")
-        .arg(std::ffi::OsStr::from_bytes(&name))
+        .arg(crate::plat::os_string(&name))
         .stdin(std::process::Stdio::piped())
         .spawn();
     let mut child = match child {
@@ -836,6 +871,7 @@ fn resolvconf_add(rc: &str, ppp_iface: &[u8], ip4: &mut Ipv4Config) -> i32 {
 }
 
 /// The direct edit of a resolv.conf file (`/etc/resolv.conf`; a temp file in tests).
+#[cfg_attr(windows, allow(dead_code, reason = "resolv.conf is unix-only"))]
 fn add_nameservers(path: &Path, ip4: &mut Ipv4Config) -> i32 {
     log_debug!("Attempting to modify /etc/resolv.conf directly.\n");
     ip4.ns1_was_there = if ip4.ns1_addr == 0 { -1 } else { 0 };
@@ -913,25 +949,34 @@ pub fn ipv4_del_nameservers_from_resolv_conf(
     ppp_iface: &[u8],
     ip4: &mut Ipv4Config,
 ) -> i32 {
-    if let Some(rc) = resolvconf_path(cfg) {
-        use std::os::unix::ffi::OsStrExt;
-        let name = [ppp_iface, b".frustivpn"].concat();
-        log_debug!("resolvconf_call: {} -d \"{}\"\n", rc, B(&name));
-        return match std::process::Command::new(rc)
-            .arg("-d")
-            .arg(std::ffi::OsStr::from_bytes(&name))
-            .status()
-        {
-            Ok(_) => 0,
-            Err(e) => {
-                ERRNO.with(|x| x.set(e.raw_os_error().unwrap_or(0)));
-                ERR_IPV4_SEE_ERRNO
-            }
-        };
+    #[cfg(windows)]
+    {
+        // The adapter and its DNS settings go away with it.
+        let _ = (cfg, ppp_iface, ip4);
+        0
     }
-    del_nameservers(Path::new(RESOLV_CONF), ip4)
+    #[cfg(unix)]
+    {
+        if let Some(rc) = resolvconf_path(cfg) {
+            let name = [ppp_iface, b".frustivpn"].concat();
+            log_debug!("resolvconf_call: {} -d \"{}\"\n", rc, B(&name));
+            return match std::process::Command::new(rc)
+                .arg("-d")
+                .arg(crate::plat::os_string(&name))
+                .status()
+            {
+                Ok(_) => 0,
+                Err(e) => {
+                    ERRNO.with(|x| x.set(e.raw_os_error().unwrap_or(0)));
+                    ERR_IPV4_SEE_ERRNO
+                }
+            };
+        }
+        del_nameservers(Path::new(RESOLV_CONF), ip4)
+    }
 }
 
+#[cfg_attr(windows, allow(dead_code, reason = "resolv.conf is unix-only"))]
 fn del_nameservers(path: &Path, ip4: &Ipv4Config) -> i32 {
     let mut f = match std::fs::OpenOptions::new()
         .read(true)

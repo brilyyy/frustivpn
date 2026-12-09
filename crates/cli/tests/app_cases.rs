@@ -1,4 +1,5 @@
 //! Replays the recorded CLI cases (tests/cases) against the built binary: `cargo nextest run`.
+#![cfg(unix)] // the recorded cases and argv scrubbing are unix-only
 #[test]
 fn app_cases() {
     trycmd::TestCases::new()

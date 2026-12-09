@@ -72,6 +72,7 @@ fn terminal_read_password(prompt: &[u8], len: usize) -> Vec<u8> {
 }
 
 /// Inner width of the input box, in columns.
+#[cfg_attr(windows, allow(dead_code, reason = "the boxed prompt is unix-only"))]
 const BOX_W: usize = 36;
 
 /// A boxed field on a terminal: every character shows as `*`, Backspace/Ctrl-U edit, Enter

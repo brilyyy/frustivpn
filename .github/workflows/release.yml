@@ -60,8 +60,48 @@ jobs:
           name: ${{ matrix.target }}
           path: frustivpn-*.tar.gz*
 
+  build-windows:
+    name: build (x86_64-pc-windows-msvc)
+    runs-on: windows-latest
+    env:
+      VCPKGRS_TRIPLET: x64-windows-static-md
+      VCPKG_ROOT: C:\vcpkg
+      # From https://www.wintun.net/ ; the job fails if the download does not match.
+      WINTUN_VERSION: "0.14.1"
+      WINTUN_SHA256: "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag matches Cargo.toml
+        shell: bash
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "tag ${GITHUB_REF_NAME} != Cargo.toml v$v" >&2; exit 1; }
+      - run: vcpkg install openssl:x64-windows-static-md
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test
+        run: cargo test --locked -p frustivpn -p frustivpn-core -p frustivpn-ppp -p frustivpn-config -p frustivpn-hdlc -p frustivpn-http -p frustivpn-ipv4 -p frustivpn-saml -p frustivpn-userinput -p frustivpn-xml
+      - run: cargo build --locked --release -p frustivpn
+      - name: Package
+        shell: pwsh
+        run: |
+          $name = "frustivpn-$env:GITHUB_REF_NAME-x86_64-pc-windows-msvc"
+          Invoke-WebRequest "https://www.wintun.net/builds/wintun-$env:WINTUN_VERSION.zip" -OutFile wintun.zip
+          if ((Get-FileHash wintun.zip -Algorithm SHA256).Hash.ToLower() -ne $env:WINTUN_SHA256) { throw "wintun.zip checksum mismatch" }
+          Expand-Archive wintun.zip -DestinationPath wintun-src
+          New-Item -ItemType Directory $name | Out-Null
+          Copy-Item target\release\frustivpn.exe, LICENSE, README.md $name
+          Copy-Item wintun-src\wintun\bin\amd64\wintun.dll $name
+          Copy-Item wintun-src\wintun\LICENSE.txt "$name\wintun-LICENSE.txt"
+          Compress-Archive -Path $name -DestinationPath "$name.zip"
+          (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower() + "  $name.zip" | Out-File -Encoding ascii "$name.zip.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: x86_64-pc-windows-msvc
+          path: frustivpn-*.zip*
+
   publish:
-    needs: build
+    needs: [build, build-windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

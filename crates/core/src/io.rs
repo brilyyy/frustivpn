@@ -7,18 +7,26 @@
 //! reader never starves the writer.
 
 use std::collections::VecDeque;
-use std::os::fd::{AsRawFd, RawFd};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Condvar, Mutex};
 use std::time::Duration;
 
+#[cfg_attr(
+    windows,
+    allow(unused_imports, reason = "HDLC is only used by the pppd threads")
+)]
 use frustivpn_hdlc::{hdlc_decode, hdlc_encode, set_need_flag_sequence};
 
+#[cfg_attr(
+    windows,
+    allow(unused_imports, reason = "only the pppd threads use it")
+)]
 use crate::config::strerror;
 use crate::log::{self, B};
 use crate::tunnel::{self, ERR_TLS_AGAIN, PPP_DAEMON, State, TlsErr, Tunnel, c, err_ssl_str, lock};
 use crate::{log_debug, log_error, log_info, log_packet, log_warn};
 
+#[cfg_attr(windows, allow(dead_code, reason = "pppd threads only"))]
 const PKT_BUF_SZ: usize = 0x1000;
 /// Upper bound on the memory held by each packet pool (drop, never block, beyond it).
 pub const PKT_POOL_MAX_BYTES: usize = 64 * 1024 * 1024;
@@ -26,8 +34,11 @@ pub const PKT_POOL_MAX_BYTES: usize = 64 * 1024 * 1024;
 const PACKET_STRUCT_SIZE: usize = 2 * std::mem::size_of::<usize>();
 const MAX_DOMAIN_LENGTH: usize = 256;
 
+#[cfg_attr(windows, allow(dead_code, reason = "pppd threads only"))]
 const ERR_HDLC_NO_FRAME_FOUND: isize = -2;
+#[cfg_attr(windows, allow(dead_code, reason = "pppd threads only"))]
 const ERR_HDLC_INVALID_FRAME: isize = -3;
+#[cfg_attr(windows, allow(dead_code, reason = "pppd threads only"))]
 const ERR_HDLC_BAD_CHECKSUM: isize = -4;
 
 /// `hdlc_find_frame`: the length of the first frame at or after `*start` (which then points at
@@ -167,14 +178,21 @@ impl Event {
     }
 }
 
-/// The stop pipe: any thread writes to ask the main thread to stop everything; it stays
-/// readable (never drained), so every thread polling it wakes up (`pthread_cancel`).
+/// The stop signal: any thread posts it to ask the main thread to stop everything; it stays
+/// set (never drained), so every thread waiting on it wakes up (`pthread_cancel`). On unix it is
+/// a pipe so that `poll` can wait on it together with a socket; on Windows a flag that the waits
+/// re-check every 50 ms.
 struct StopPipe {
-    r: RawFd,
-    w: RawFd,
+    #[cfg(unix)]
+    r: std::os::fd::RawFd,
+    #[cfg(unix)]
+    w: std::os::fd::RawFd,
     flag: AtomicBool,
+    #[cfg(windows)]
+    posted: AtomicBool,
 }
 
+#[cfg(unix)]
 impl StopPipe {
     fn new() -> std::io::Result<Self> {
         let mut fds = [0; 2];
@@ -201,8 +219,36 @@ impl StopPipe {
     fn post(&self) {
         tunnel::wake(self.w);
     }
+
+    /// Has anyone posted? (The pipe stays readable.)
+    fn readable(&self) -> bool {
+        let mut p = [libc::pollfd {
+            fd: self.r,
+            events: libc::POLLIN,
+            revents: 0,
+        }];
+        // SAFETY: one valid pollfd, no wait.
+        unsafe { libc::poll(p.as_mut_ptr(), 1, 0) == 1 }
+    }
+
+    /// Sleeps up to `ms`, ending early when stopped.
+    fn nap(&self, ms: i32) {
+        let _ = wait_fd(self.r, 0, self, ms);
+    }
+
+    /// Blocks until posted (the handle's cancel posts through the pipe).
+    fn wait_posted(&self, _handle: &tunnel::Handle) {
+        let mut p = [libc::pollfd {
+            fd: self.r,
+            events: libc::POLLIN,
+            revents: 0,
+        }];
+        // SAFETY: one valid pollfd; EINTR is retried.
+        while unsafe { libc::poll(p.as_mut_ptr(), 1, -1) } == -1 && c::errno() == libc::EINTR {}
+    }
 }
 
+#[cfg(unix)]
 impl Drop for StopPipe {
     fn drop(&mut self) {
         // SAFETY: closing our own pipe.
@@ -213,9 +259,47 @@ impl Drop for StopPipe {
     }
 }
 
+#[cfg(windows)]
+impl StopPipe {
+    fn new() -> std::io::Result<Self> {
+        Ok(StopPipe {
+            flag: AtomicBool::new(false),
+            posted: AtomicBool::new(false),
+        })
+    }
+
+    fn post(&self) {
+        self.posted.store(true, Relaxed);
+    }
+
+    fn readable(&self) -> bool {
+        self.posted.load(Relaxed)
+    }
+
+    fn nap(&self, ms: i32) {
+        let end = std::time::Instant::now() + std::time::Duration::from_millis(ms as u64);
+        while std::time::Instant::now() < end && !self.readable() && !self.flag.load(Relaxed) {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+
+    /// Blocks until posted or the handle is cancelled.
+    fn wait_posted(&self, handle: &tunnel::Handle) {
+        while !self.readable() && !handle.is_cancelled() {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+}
+
 /// `poll` for `events` on `fd` and on the stop pipe. `Ok(true)` when `fd` is ready,
 /// `Ok(false)` when stopped (or timed out with `timeout_ms >= 0`), `Err(errno)` on failure.
-fn wait_fd(fd: RawFd, events: i16, stop: &StopPipe, timeout_ms: i32) -> Result<bool, i32> {
+#[cfg(unix)]
+fn wait_fd(
+    fd: std::os::fd::RawFd,
+    events: i16,
+    stop: &StopPipe,
+    timeout_ms: i32,
+) -> Result<bool, i32> {
     loop {
         if stop.flag.load(Relaxed) {
             return Ok(false);
@@ -251,11 +335,37 @@ fn wait_fd(fd: RawFd, events: i16, stop: &StopPipe, timeout_ms: i32) -> Result<b
     }
 }
 
+/// The same on Windows, in 50 ms slices that re-check the stop flag.
+#[cfg(windows)]
+fn wait_fd(
+    sock: crate::plat::RawSock,
+    events: i16,
+    stop: &StopPipe,
+    timeout_ms: i32,
+) -> Result<bool, i32> {
+    let end = (timeout_ms >= 0)
+        .then(|| std::time::Instant::now() + std::time::Duration::from_millis(timeout_ms as u64));
+    loop {
+        if stop.flag.load(Relaxed) || stop.readable() {
+            return Ok(false);
+        }
+        match crate::plat::poll_one(sock, events, 50) {
+            Ok(true) => return Ok(true),
+            Ok(false) => {}
+            Err(e) => return Err(e.raw_os_error().unwrap_or(0)),
+        }
+        if end.is_some_and(|e| std::time::Instant::now() >= e) {
+            return Ok(false);
+        }
+    }
+}
+
 /// What the five threads share.
 struct Io<'a> {
     t: &'a Tunnel,
-    sock: RawFd,
-    pty: RawFd,
+    sock: crate::plat::RawSock,
+    #[cfg(unix)]
+    pty: std::os::fd::RawFd,
     stop: StopPipe,
     pppd_ready: Event,
     if_config: Event,
@@ -287,9 +397,9 @@ impl Io<'_> {
     /// Waits for the socket after `ERR_TLS_AGAIN`, outside the lock; false when stopped.
     fn wait_tls(&self, want_read: bool) -> bool {
         let ev = if want_read {
-            libc::POLLIN
+            crate::plat::POLL_IN
         } else {
-            libc::POLLOUT
+            crate::plat::POLL_OUT
         };
         // A short timeout re-checks the stop flag and covers state the other thread changed.
         match wait_fd(self.sock, ev, &self.stop, 100) {
@@ -299,13 +409,7 @@ impl Io<'_> {
     }
 
     fn stop_readable(&self) -> bool {
-        let mut p = [libc::pollfd {
-            fd: self.stop.r,
-            events: libc::POLLIN,
-            revents: 0,
-        }];
-        // SAFETY: one valid pollfd, no wait.
-        unsafe { libc::poll(p.as_mut_ptr(), 1, 0) == 1 }
+        self.stop.readable()
     }
 
     /// `safe_ssl_read_all`.
@@ -326,6 +430,7 @@ impl Io<'_> {
     }
 
     /// `pppd_read`: pty bytes → HDLC frames → PPP packets → `pty_to_ssl`.
+    #[cfg(unix)]
     fn pppd_read(&self) {
         let mut buf = [0u8; PKT_BUF_SZ];
         let mut first_time = true;
@@ -393,6 +498,7 @@ impl Io<'_> {
     }
 
     /// `pppd_write`: `ssl_to_pty` packets → HDLC → pty.
+    #[cfg(unix)]
     fn pppd_write(&self) {
         // Wait for pppd to talk first, otherwise unpredictable
         if !self.pppd_ready.wait(&self.stop.flag) {
@@ -594,7 +700,8 @@ impl Io<'_> {
             }
             log_debug!("if_config: not ready yet...\n");
             timeout -= 200_000;
-            if matches!(wait_fd(self.stop.r, 0, &self.stop, 200), Ok(true)) || self.stopped() {
+            self.stop.nap(200);
+            if self.stopped() {
                 return;
             }
             if self.stop_readable() {
@@ -603,6 +710,102 @@ impl Io<'_> {
         }
         if self.t.state() != State::Up {
             self.stop.post();
+        }
+    }
+}
+
+/// The Windows replacements for the two pppd threads: the userspace PPP engine and the
+/// Wintun adapter.
+#[cfg(windows)]
+impl Io<'_> {
+    fn send_ppp(&self, frames: Vec<Vec<u8>>) {
+        for f in frames {
+            let mut packet = vec![0u8; 6];
+            packet.extend_from_slice(&f);
+            log_packet!("ppp:    ", &packet[6..]);
+            self.pty_to_ssl.push(packet);
+        }
+    }
+
+    fn on_ppp_event(&self, win: &crate::winppp::WinPpp, ev: Option<frustivpn_ppp::Event>) {
+        match ev {
+            Some(frustivpn_ppp::Event::Up(lease)) => {
+                log_info!("PPP negotiated {}.\n", lease.ip);
+                if let Err(m) = win.configure(&lease) {
+                    log_error!("{}\n", m);
+                    self.stop.post();
+                }
+            }
+            Some(frustivpn_ppp::Event::Down) => {
+                log_warn!("The gateway ended the PPP link.\n");
+                self.stop.post();
+            }
+            None => {}
+        }
+    }
+
+    /// Gateway frames in: LCP/IPCP to the engine, IP packets to the adapter.
+    fn ppp_thread(&self) {
+        let Some(win) = self.t.win.as_ref() else {
+            self.stop.post();
+            return;
+        };
+        log_debug!("ppp thread\n");
+        let out = lock(&win.engine).start();
+        self.send_ppp(out.frames);
+        loop {
+            let Some(packet) = self.ssl_to_pty.pop(&self.stop.flag) else {
+                return;
+            };
+            let frame = &packet[6..];
+            if let Some(ip) = frustivpn_ppp::ip_packet(frame) {
+                if win.up.load(Relaxed)
+                    && let Ok(mut p) = win.session.allocate_send_packet(ip.len() as u16)
+                {
+                    p.bytes_mut().copy_from_slice(ip);
+                    win.session.send_packet(p);
+                }
+                continue;
+            }
+            let out = lock(&win.engine).on_frame(frame);
+            self.send_ppp(out.frames);
+            self.on_ppp_event(win, out.event);
+        }
+    }
+
+    /// Adapter packets out: wrapped as PPP IP frames for the gateway.
+    fn tun_read(&self) {
+        let Some(win) = self.t.win.as_ref() else {
+            return;
+        };
+        log_debug!("tun_read thread\n");
+        while let Ok(p) = win.session.receive_blocking() {
+            if win.up.load(Relaxed) {
+                let mut packet = vec![0u8; 6];
+                packet.extend_from_slice(&frustivpn_ppp::ip_frame(p.bytes()));
+                self.pty_to_ssl.push(packet);
+            }
+        }
+        // `receive_blocking` fails once the session is shut down; otherwise it is an error.
+        if !self.stopped() {
+            log_error!("The Wintun adapter stopped delivering packets.\n");
+            self.stop.post();
+        }
+    }
+
+    /// Resends unanswered LCP/IPCP requests once a second.
+    fn ppp_tick(&self) {
+        let Some(win) = self.t.win.as_ref() else {
+            return;
+        };
+        loop {
+            self.stop.nap(1000);
+            if self.stopped() || self.stop_readable() {
+                return;
+            }
+            let out = lock(&win.engine).tick();
+            self.send_ppp(out.frames);
+            self.on_ppp_event(win, out.event);
         }
     }
 }
@@ -622,26 +825,14 @@ pub fn packet_is_end_negociation(d: &[u8]) -> bool {
 /// setup failure or a thread that could not be joined.
 pub fn io_loop(t: &mut Tunnel) -> i32 {
     let t: &Tunnel = t;
-    let Some(sock) = lock(&t.ssl).as_ref().map(|s| s.get_ref().as_raw_fd()) else {
+    let Some((sock, ())) = lock(&t.ssl)
+        .as_ref()
+        .map(|s| (s.get_ref().raw(), s.get_ref().set_nodelay()))
+    else {
         return 1;
     };
     set_need_flag_sequence(true); // init_hdlc
 
-    let one: libc::c_int = 1;
-    // SAFETY: setsockopt with an int option value.
-    if unsafe {
-        libc::setsockopt(
-            sock,
-            libc::IPPROTO_TCP,
-            libc::TCP_NODELAY,
-            (&one as *const libc::c_int).cast(),
-            std::mem::size_of::<libc::c_int>() as libc::socklen_t,
-        )
-    } != 0
-    {
-        log_error!("setsockopt TCP_NODELAY: {}\n", strerror(c::errno()));
-        return 1;
-    }
     let stop = match StopPipe::new() {
         Ok(s) => s,
         Err(e) => {
@@ -652,6 +843,7 @@ pub fn io_loop(t: &mut Tunnel) -> i32 {
     let io = Io {
         t,
         sock,
+        #[cfg(unix)]
         pty: t.pppd_pty,
         stop,
         pppd_ready: Event::default(),
@@ -660,6 +852,7 @@ pub fn io_loop(t: &mut Tunnel) -> i32 {
         pty_to_ssl: Pool::new("pppd-to-gateway"),
     };
     t.ctl.io_mode.store(true, Relaxed);
+    #[cfg(unix)]
     t.handle.set_waker(Some(io.stop.w));
     if t.handle.is_cancelled() {
         io.stop.post();
@@ -667,12 +860,22 @@ pub fn io_loop(t: &mut Tunnel) -> i32 {
 
     let fatal = std::thread::scope(|s| {
         let io = &io;
-        let names: [&'static str; 5] = [
+        #[cfg(unix)]
+        let names: &[&'static str] = &[
             "pty_read_thread",
             "pty_write_thread",
             "ssl_read_thread",
             "ssl_write_thread",
             "if_config_thread",
+        ];
+        #[cfg(windows)]
+        let names: &[&'static str] = &[
+            "tun_read_thread",
+            "ppp_thread",
+            "ssl_read_thread",
+            "ssl_write_thread",
+            "if_config_thread",
+            "ppp_tick_thread",
         ];
 
         let mut handles = Vec::new();
@@ -680,8 +883,16 @@ pub fn io_loop(t: &mut Tunnel) -> i32 {
             match std::thread::Builder::new()
                 .name((*name).into())
                 .spawn_scoped(s, move || match i {
+                    #[cfg(unix)]
                     0 => io.pppd_read(),
+                    #[cfg(unix)]
                     1 => io.pppd_write(),
+                    #[cfg(windows)]
+                    0 => io.tun_read(),
+                    #[cfg(windows)]
+                    1 => io.ppp_thread(),
+                    #[cfg(windows)]
+                    5 => io.ppp_tick(),
                     2 => io.ssl_read(),
                     3 => io.ssl_write(),
                     _ => io.if_config(),
@@ -697,16 +908,15 @@ pub fn io_loop(t: &mut Tunnel) -> i32 {
         }
 
         // Wait for one of the threads (or the handle) to ask termination
-        let mut p = [libc::pollfd {
-            fd: io.stop.r,
-            events: libc::POLLIN,
-            revents: 0,
-        }];
-        // SAFETY: one valid pollfd; EINTR is retried.
-        while unsafe { libc::poll(p.as_mut_ptr(), 1, -1) } == -1 && c::errno() == libc::EINTR {}
+        io.stop.wait_posted(&t.handle);
         log_info!("Cancelling threads...\n");
         io.stop.flag.store(true, Relaxed);
         io.stop.post();
+        // Unblocks the thread waiting for packets from the adapter.
+        #[cfg(windows)]
+        if let Some(w) = &t.win {
+            w.shutdown();
+        }
         io.ssl_to_pty.wake_all();
         io.pty_to_ssl.wake_all();
         io.pppd_ready.cv.notify_all();
@@ -722,6 +932,7 @@ pub fn io_loop(t: &mut Tunnel) -> i32 {
         }
         fatal
     });
+    #[cfg(unix)]
     t.handle.set_waker(None);
     t.ctl.io_mode.store(false, Relaxed);
     i32::from(fatal)
@@ -805,6 +1016,7 @@ mod tests {
         assert!(!packet_is_end_negociation(&[0xc0, 0x21, 0x01, 1, 0, 4]));
     }
 
+    #[cfg(unix)]
     #[test]
     fn stop_pipe_wakes_poll() {
         let s = StopPipe::new().unwrap();
@@ -822,6 +1034,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn pump_moves_packets_both_ways_and_stops_on_cancel() {
         use crate::config::Config;

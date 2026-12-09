@@ -10,11 +10,11 @@
     reason = "c_char/tcflag_t widths differ per platform"
 )]
 
-use std::ffi::{CStr, CString, OsStr, c_char, c_int, c_uint, c_void};
+use std::ffi::{CStr, CString, c_char, c_int, c_uint, c_void};
 use std::net::{Ipv4Addr, TcpStream};
+#[cfg(unix)]
 use std::os::fd::{AsRawFd, FromRawFd, RawFd};
-use std::os::unix::ffi::OsStrExt;
-use std::path::Path;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 
@@ -37,9 +37,14 @@ use crate::{http, io, log_debug, log_debug_details, log_error, log_info, log_war
 /// The TLS connection to the gateway.
 pub type TlsStream = SslStream<Sock>;
 
-/// `PPP_DAEMON` (pppd on Linux and macOS).
+/// `PPP_DAEMON` (pppd on Linux and macOS; the in-process PPP on Windows).
+#[cfg(unix)]
 pub const PPP_DAEMON: &str = "pppd";
+#[cfg(windows)]
+pub const PPP_DAEMON: &str = "ppp";
+#[cfg(unix)]
 const PPP_PATH: &str = "/usr/sbin/pppd";
+#[cfg(unix)]
 const PPP_PATH_C: &CStr = c"/usr/sbin/pppd";
 pub const ROUTE_IFACE_LEN: usize = 32;
 
@@ -55,6 +60,7 @@ struct HandleInner {
     /// `sig_received` of io.c.
     sig: AtomicI32,
     /// Write end of the stop pipe of the running `io_loop`, if any.
+    #[cfg(unix)]
     waker: Mutex<Option<RawFd>>,
 }
 
@@ -71,6 +77,7 @@ impl Handle {
     /// What `sig_handler` does for `signo`: remember it, and stop the I/O loop on SIGINT/SIGTERM.
     pub fn signal(&self, signo: i32) {
         self.0.sig.store(signo, Relaxed);
+        #[cfg(unix)]
         if (signo == libc::SIGINT || signo == libc::SIGTERM)
             && let Some(fd) = *lock(&self.0.waker)
         {
@@ -88,11 +95,13 @@ impl Handle {
     }
 
     /// Registers (or clears) the stop pipe of the running I/O loop.
+    #[cfg(unix)]
     pub(crate) fn set_waker(&self, fd: Option<RawFd>) {
         *lock(&self.0.waker) = fd;
     }
 }
 
+#[cfg(unix)]
 /// Writes one byte to a stop pipe; a full pipe already wakes its reader.
 pub(crate) fn wake(fd: RawFd) {
     // SAFETY: writes one byte from a valid local buffer; fd errors are ignored on purpose.
@@ -161,18 +170,13 @@ fn cancelled_error() -> std::io::Error {
 }
 
 /// Waits until `fd` is ready for `events`; `Err` when the run is cancelled first.
-fn wait_ready(fd: RawFd, events: i16, ctl: &SockCtl) -> Result<(), ()> {
+fn wait_ready(fd: crate::plat::RawSock, events: i16, ctl: &SockCtl) -> Result<(), ()> {
     loop {
         if ctl.cancelled() {
             return Err(());
         }
-        let mut p = [libc::pollfd {
-            fd,
-            events,
-            revents: 0,
-        }];
-        // SAFETY: one valid pollfd; a 100 ms tick re-checks the cancel.
-        if unsafe { libc::poll(p.as_mut_ptr(), 1, 100) } > 0 {
+        // A 100 ms tick re-checks the cancel.
+        if matches!(crate::plat::poll_one(fd, events, 100), Ok(true)) {
             return Ok(());
         }
     }
@@ -191,8 +195,7 @@ impl Sock {
                     if e.kind() == std::io::ErrorKind::WouldBlock
                         && !self.ctl.io_mode.load(Relaxed) =>
                 {
-                    wait_ready(self.tcp.as_raw_fd(), events, &self.ctl)
-                        .map_err(|()| cancelled_error())?;
+                    wait_ready(self.raw(), events, &self.ctl).map_err(|()| cancelled_error())?;
                 }
                 r => return r,
             }
@@ -202,13 +205,13 @@ impl Sock {
 
 impl std::io::Read for Sock {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        self.io(libc::POLLIN, |s| s.read(buf))
+        self.io(crate::plat::POLL_IN, |s| s.read(buf))
     }
 }
 
 impl std::io::Write for Sock {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.io(libc::POLLOUT, |s| s.write(buf))
+        self.io(crate::plat::POLL_OUT, |s| s.write(buf))
     }
 
     fn flush(&mut self) -> std::io::Result<()> {
@@ -216,9 +219,20 @@ impl std::io::Write for Sock {
     }
 }
 
-impl AsRawFd for Sock {
-    fn as_raw_fd(&self) -> RawFd {
-        self.tcp.as_raw_fd()
+impl Sock {
+    pub fn raw(&self) -> crate::plat::RawSock {
+        #[cfg(unix)]
+        {
+            self.tcp.as_raw_fd()
+        }
+        #[cfg(windows)]
+        {
+            std::os::windows::io::AsRawSocket::as_raw_socket(&self.tcp)
+        }
+    }
+
+    pub fn set_nodelay(&self) {
+        let _ = self.tcp.set_nodelay(true);
     }
 }
 
@@ -249,8 +263,12 @@ pub struct Tunnel {
     pub config: Config,
     state: AtomicU8,
     pub cookie: Vec<u8>,
+    #[cfg(unix)]
     pub pppd_pid: libc::pid_t,
+    #[cfg(unix)]
     pub pppd_pty: RawFd,
+    #[cfg(windows)]
+    pub win: Option<Arc<crate::winppp::WinPpp>>,
     pub ssl: Mutex<Option<TlsStream>>,
     pub net: Mutex<Net>,
     pub handle: Handle,
@@ -263,8 +281,12 @@ impl Tunnel {
             config,
             state: AtomicU8::new(State::Down as u8),
             cookie: Vec::new(),
+            #[cfg(unix)]
             pppd_pid: 0,
+            #[cfg(unix)]
             pppd_pty: -1,
+            #[cfg(windows)]
+            win: None,
             ssl: Mutex::new(None),
             net: Mutex::new(Net::default()),
             ctl: Arc::new(SockCtl {
@@ -300,6 +322,16 @@ pub(crate) mod c {
     }
 
     /// `setenv(name, value, 0)`.
+    #[cfg(windows)]
+    pub fn setenv_keep(name: &str, value: &[u8]) {
+        if std::env::var_os(name).is_none() {
+            let v = String::from_utf8_lossy(super::cut_nul(value)).into_owned();
+            // SAFETY: called before the I/O threads start, as the C does.
+            unsafe { std::env::set_var(name, v) };
+        }
+    }
+
+    #[cfg(unix)]
     pub fn setenv_keep(name: &str, value: &[u8]) {
         let (Ok(n), Ok(v)) = (
             std::ffi::CString::new(name),
@@ -327,8 +359,8 @@ fn cstring(s: &[u8]) -> CString {
 }
 
 /// A config path (bytes, cut at a NUL as C would see it).
-fn path(b: &[u8]) -> &Path {
-    Path::new(OsStr::from_bytes(cut_nul(b)))
+fn path(b: &[u8]) -> PathBuf {
+    PathBuf::from(crate::plat::os_string(cut_nul(b)))
 }
 
 /// Text for OpenSSL calls that take `&str` (cipher list, SNI).
@@ -513,7 +545,22 @@ fn get_gateway_host_ip(cfg: &mut Config) -> i32 {
     }
 }
 
+#[cfg(windows)]
+fn resolve_ipv4(host: &[u8]) -> Result<Ipv4Addr, String> {
+    use std::net::{IpAddr, ToSocketAddrs};
+    let h = String::from_utf8_lossy(cut_nul(host)).into_owned();
+    (h.as_str(), 0)
+        .to_socket_addrs()
+        .map_err(|e| e.to_string())?
+        .find_map(|a| match a.ip() {
+            IpAddr::V4(v) => Some(v),
+            IpAddr::V6(_) => None,
+        })
+        .ok_or_else(|| "no IPv4 address".to_owned())
+}
+
 /// `getaddrinfo(host, NULL, {.ai_family = AF_INET})`: the first address, or the C's error text.
+#[cfg(unix)]
 fn resolve_ipv4(host: &[u8]) -> Result<Ipv4Addr, String> {
     let h = cstring(host);
     // SAFETY: zeroed addrinfo is the C's `{ .ai_family = AF_INET }` hints with the rest 0.
@@ -552,13 +599,17 @@ fn strtoul10(s: &str) -> u64 {
         .unwrap_or(if digits.is_empty() { 0 } else { u64::MAX })
 }
 
+const INADDR_NONE: u32 = 0xFFFF_FFFF;
+
 /// `inet_addr` (shorthand and octal/hex forms included).
 fn inet_addr(s: &[u8]) -> u32 {
     frustivpn_http::inet_addr(s)
 }
 
 /// Closes the fd on drop unless taken.
+#[cfg(unix)]
 struct Fd(RawFd);
+#[cfg(unix)]
 impl Drop for Fd {
     fn drop(&mut self) {
         if self.0 >= 0 {
@@ -591,7 +642,7 @@ fn bind_iface(fd: RawFd, iface: &[u8]) -> Result<(), ()> {
     Ok(())
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(all(unix, not(target_os = "linux")))]
 fn bind_iface(fd: RawFd, iface: &[u8]) -> Result<(), ()> {
     #[repr(C)]
     struct IfReq {
@@ -632,38 +683,16 @@ fn tcp_connect(cfg: &Config, ctl: &Arc<SockCtl>) -> Option<Sock> {
     if ctl.cancelled() {
         return None;
     }
-    // SAFETY: plain socket(2) call.
-    let raw = unsafe { libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0) };
-    if raw == -1 {
-        log_error!("socket: {}\n", strerror(c::errno()));
-        return None;
-    }
-    let fd = Fd(raw);
-    // pppd must not inherit the TLS socket (the C closes it in the child). Non-blocking so that
-    // every wait can be cancelled (see `Sock`).
-    // SAFETY: fcntl on our own descriptor.
-    unsafe {
-        libc::fcntl(raw, libc::F_SETFD, libc::FD_CLOEXEC);
-        libc::fcntl(
-            raw,
-            libc::F_SETFL,
-            libc::fcntl(raw, libc::F_GETFL) | libc::O_NONBLOCK,
-        );
-    }
-
     let iface = cut_nul(&cfg.iface_name);
     if iface.len() >= crate::config::IF_NAMESIZE {
         log_error!("socket: Too long iface name\n");
         return None;
     }
-    if !iface.is_empty() {
-        bind_iface(raw, iface).ok()?;
-    }
 
     let env_proxy = ["https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"]
         .iter()
         .find_map(std::env::var_os)
-        .map(|v| v.as_bytes().to_vec());
+        .map(|v| crate::plat::os_bytes(&v));
     let gw_ip = u32::from_ne_bytes(cfg.gateway_ip.octets());
     let (addr, port) = match &env_proxy {
         Some(p) => {
@@ -686,7 +715,7 @@ fn tcp_connect(cfg: &Config, ctl: &Arc<SockCtl>) -> Option<Sock> {
             log_debug!("proxy_host: {}\n", B(host));
             log_debug!("proxy_port: {}\n", B(port_text));
             let mut a = inet_addr(host);
-            if a == libc::INADDR_NONE {
+            if a == INADDR_NONE {
                 match resolve_ipv4(host) {
                     Ok(ip) => a = u32::from_ne_bytes(ip.octets()),
                     Err(m) => {
@@ -704,6 +733,38 @@ fn tcp_connect(cfg: &Config, ctl: &Arc<SockCtl>) -> Option<Sock> {
     log_debug!("server_port: {}\n", port);
     log_debug!("gateway_ip: {}\n", cfg.gateway_ip);
     log_debug!("gateway_port: {}\n", cfg.gateway_port);
+
+    let mut stream = connect_socket(iface, addr, port, ctl)?;
+    if env_proxy.is_some() {
+        proxy_connect(&mut stream, cfg).ok()?;
+    }
+    Some(stream)
+}
+
+#[cfg(unix)]
+fn connect_socket(iface: &[u8], addr: u32, port: u16, ctl: &Arc<SockCtl>) -> Option<Sock> {
+    // SAFETY: plain socket(2) call.
+    let raw = unsafe { libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0) };
+    if raw == -1 {
+        log_error!("socket: {}\n", strerror(c::errno()));
+        return None;
+    }
+    let fd = Fd(raw);
+    // pppd must not inherit the TLS socket (the C closes it in the child). Non-blocking so that
+    // every wait can be cancelled (see `Sock`).
+    // SAFETY: fcntl on our own descriptor.
+    unsafe {
+        libc::fcntl(raw, libc::F_SETFD, libc::FD_CLOEXEC);
+        libc::fcntl(
+            raw,
+            libc::F_SETFL,
+            libc::fcntl(raw, libc::F_GETFL) | libc::O_NONBLOCK,
+        );
+    }
+
+    if !iface.is_empty() {
+        bind_iface(raw, iface).ok()?;
+    }
 
     // SAFETY: an all-zero sockaddr_in is valid; the fields set below complete it.
     let mut server: libc::sockaddr_in = unsafe { std::mem::zeroed() };
@@ -738,16 +799,46 @@ fn tcp_connect(cfg: &Config, ctl: &Arc<SockCtl>) -> Option<Sock> {
         return None;
     }
     std::mem::forget(fd);
-    let mut stream = Sock {
+    let stream = Sock {
         // SAFETY: we own `raw` (the guard was forgotten), a connected TCP socket.
         tcp: unsafe { TcpStream::from_raw_fd(raw) },
         ctl: ctl.clone(),
     };
 
-    if env_proxy.is_some() {
-        proxy_connect(&mut stream, cfg).ok()?;
-    }
     Some(stream)
+}
+
+#[cfg(windows)]
+fn connect_socket(iface: &[u8], addr: u32, port: u16, ctl: &Arc<SockCtl>) -> Option<Sock> {
+    if !iface.is_empty() {
+        log_warn!("Binding to an interface is not supported on Windows; ignoring --ifname.\n");
+    }
+    let sa = std::net::SocketAddr::from((Ipv4Addr::from(addr.to_ne_bytes()), port));
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(TcpStream::connect(sa));
+    });
+    // The connect blocks in the OS; poll for a cancel while it runs.
+    loop {
+        if ctl.cancelled() {
+            return None;
+        }
+        match rx.recv_timeout(std::time::Duration::from_millis(100)) {
+            Ok(Ok(tcp)) => {
+                let _ = tcp.set_nonblocking(true);
+                return Some(Sock {
+                    tcp,
+                    ctl: ctl.clone(),
+                });
+            }
+            Ok(Err(e)) => {
+                log_error!("connect: {}\n", e);
+                return None;
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return None,
+        }
+    }
 }
 
 /// The `CONNECT` exchange with the proxy: wait for a `200` status line and the header end.
@@ -977,7 +1068,10 @@ pub fn ssl_connect(t: &mut Tunnel, ui: &dyn Ui) -> i32 {
         return 1;
     }
     // SAFETY: ignoring SIGPIPE, as the C does (EPIPE then comes back as an error).
-    unsafe { libc::signal(libc::SIGPIPE, libc::SIG_IGN) };
+    #[cfg(unix)]
+    unsafe {
+        libc::signal(libc::SIGPIPE, libc::SIG_IGN)
+    };
     *lock(&t.ssl) = Some(stream);
     0
 }
@@ -1211,6 +1305,7 @@ fn ssl_verify_cert(s: &TlsStream, cfg: &Config) -> i32 {
 
 // ------------------------------------------------------------------------------------ pppd
 
+#[cfg(unix)]
 /// The pppd command line `pppd_run` builds (argv[0] included).
 pub fn pppd_args(cfg: &Config) -> Vec<Vec<u8>> {
     let mut v: Vec<Vec<u8>> = Vec::new();
@@ -1261,6 +1356,7 @@ pub fn pppd_args(cfg: &Config) -> Vec<Vec<u8>> {
     v
 }
 
+#[cfg(unix)]
 /// `pppd_run`: fork pppd on a new pty.
 fn pppd_run(t: &mut Tunnel) -> i32 {
     // SAFETY: access(2) on a static C string.
@@ -1274,9 +1370,7 @@ fn pppd_run(t: &mut Tunnel) -> i32 {
     let args: Vec<CString> = pppd_args(&t.config).iter().map(|a| cstring(a)).collect();
     let mut argv: Vec<*const c_char> = args.iter().map(|a| a.as_ptr()).collect();
     argv.push(std::ptr::null());
-    let ssl_fd = lock(&t.ssl)
-        .as_ref()
-        .map_or(-1, |s| s.get_ref().as_raw_fd());
+    let ssl_fd = lock(&t.ssl).as_ref().map_or(-1, |s| s.get_ref().raw());
 
     // SAFETY: dup of stderr.
     // Pretty mode hides pppd's own log; its exit status is still reported.
@@ -1348,6 +1442,7 @@ fn pppd_run(t: &mut Tunnel) -> i32 {
 }
 
 /// pppd(8) exit status messages.
+#[cfg_attr(windows, allow(dead_code, reason = "pppd is unix-only"))]
 const PPP_MESSAGE: [&str; 20] = [
     "Has detached, or otherwise the connection was successfully established and terminated at the peer's request.",
     "An immediately fatal error of some kind occurred, such as an essential system call failing, or running out of virtual memory.",
@@ -1371,6 +1466,7 @@ const PPP_MESSAGE: [&str; 20] = [
     "We failed to authenticate ourselves to the peer.",
 ];
 
+#[cfg(unix)]
 /// How `pppd_terminate` reads an exit code: what it returns, and the line it logs
 /// (`(level, text)`, level as in `crate::log`).
 pub fn pppd_exit_status(exit_status: i32, sig_received: i32) -> (i32, i32, String) {
@@ -1394,6 +1490,7 @@ pub fn pppd_exit_status(exit_status: i32, sig_received: i32) -> (i32, i32, Strin
     }
 }
 
+#[cfg(unix)]
 /// `pppd_terminate`: close the pty (pppd hangs up) and reap pppd.
 fn pppd_terminate(t: &mut Tunnel) -> i32 {
     // SAFETY: closing the pty master we own.
@@ -1430,6 +1527,7 @@ fn pppd_terminate(t: &mut Tunnel) -> i32 {
     0
 }
 
+#[cfg(unix)]
 /// `ppp_interface_is_up`: a `ppp` (or `--pppd-ifname`) interface that is up with our address.
 pub fn ppp_interface_is_up(t: &Tunnel) -> bool {
     let ip = lock(&t.net).ipv4.ip_addr;
@@ -1482,6 +1580,45 @@ pub fn ppp_interface_is_up(t: &Tunnel) -> bool {
     // SAFETY: frees the list from getifaddrs.
     unsafe { libc::freeifaddrs(ifap) };
     found
+}
+
+/// Windows `pppd_run`: open the Wintun adapter and the PPP engine.
+#[cfg(windows)]
+fn pppd_run(t: &mut Tunnel) -> i32 {
+    match crate::winppp::WinPpp::open(&t.config) {
+        Ok(w) => {
+            log_debug!("Wintun adapter {} is ready\n", crate::winppp::ADAPTER_NAME);
+            t.win = Some(Arc::new(w));
+            0
+        }
+        Err(m) => {
+            log_error!("{}\n", m);
+            1
+        }
+    }
+}
+
+/// Windows `pppd_terminate`: stop the session and remove the adapter.
+#[cfg(windows)]
+fn pppd_terminate(t: &mut Tunnel) -> i32 {
+    if let Some(w) = t.win.take() {
+        w.shutdown();
+    }
+    0
+}
+
+/// Windows `ppp_interface_is_up`: the adapter has the negotiated address.
+#[cfg(windows)]
+pub fn ppp_interface_is_up(t: &Tunnel) -> bool {
+    let Some(w) = t.win.as_ref().filter(|w| w.up.load(Relaxed)) else {
+        return false;
+    };
+    // Routes name the interface by its index (see `winnet`).
+    let Ok(index) = w.adapter.get_adapter_index() else {
+        return false;
+    };
+    lock(&t.net).ppp_iface = index.to_string().into_bytes();
+    true
 }
 
 /// `sd_notify(0, state)` without libsystemd.
@@ -1709,6 +1846,7 @@ mod tests {
         Config::with_defaults()
     }
 
+    #[cfg(unix)]
     #[test]
     fn pppd_argv_default() {
         let a = pppd_args(&cfg());
@@ -1721,6 +1859,7 @@ ipcp-accept-remote logfd 2"
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn pppd_argv_all_options() {
         let mut c = cfg();
@@ -1738,6 +1877,7 @@ ipcp-accept-remote logfd 2"
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn pppd_exit_codes() {
         assert_eq!(pppd_exit_status(0, 0).0, 0);
@@ -1790,6 +1930,7 @@ ipcp-accept-remote logfd 2"
         assert!(!digest_whitelisted(&d, &["a".repeat(63).into_bytes()]));
     }
 
+    #[cfg(unix)]
     #[test]
     fn handle_cancel_wakes_registered_pipe() {
         let h = Handle::new();
@@ -1900,6 +2041,7 @@ ipcp-accept-remote logfd 2"
     }
 
     /// The loopback interface stands in for ppp: `--pppd-ifname lo` makes it a candidate.
+    #[cfg(unix)]
     #[test]
     fn ppp_interface_is_up_matches_name_flag_and_address() {
         let mut c = cfg();

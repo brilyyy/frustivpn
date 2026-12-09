@@ -24,10 +24,7 @@ impl saml::Cancel for Signalled {
 }
 
 fn install_signal_handlers() {
-    for signo in [libc::SIGINT, libc::SIGTERM] {
-        // SAFETY: the handler only stores to an atomic, which is async-signal-safe.
-        unsafe { libc::signal(signo, on_signal as *const () as libc::sighandler_t) };
-    }
+    frustivpn_core::plat::on_interrupt(on_signal);
 }
 
 /// Runs to the end of `main`; returns its exit status.
@@ -61,8 +58,11 @@ pub fn run(mut cfg: Config, ui: &dyn Ui) -> i32 {
 fn tunnel_loop(cfg: &mut Config, ui: &dyn Ui) -> i32 {
     use frustivpn_core::tunnel::{Handle, run_tunnel};
     // io.c ignores SIGHUP.
+    #[cfg(unix)]
     // SAFETY: SIG_IGN is a valid disposition.
-    unsafe { libc::signal(libc::SIGHUP, libc::SIG_IGN) };
+    unsafe {
+        libc::signal(libc::SIGHUP, libc::SIG_IGN)
+    };
     let handle = Handle::new();
     // The signal handler cannot reach the handle, so a watcher passes the real signal on.
     let watcher = handle.clone();
@@ -86,17 +86,19 @@ fn tunnel_loop(cfg: &mut Config, ui: &dyn Ui) -> i32 {
         {
             // The C dies from the signal before io_loop runs: do the same.
             let signo = handle.sig_received();
-            // SAFETY: restoring the default action and re-raising ends the process like the C.
-            unsafe {
-                libc::signal(signo, libc::SIG_DFL);
-                libc::raise(signo);
-            }
+            frustivpn_core::plat::die_from(signo);
         }
         let ret = i32::from(res.is_err());
         let signalled = handle.sig_received() != 0 || SIG.load(Relaxed) != 0;
         if cfg.persistent > 0 && !signalled {
-            // SAFETY: sleep has no preconditions; a signal ends it early, as in the C.
-            unsafe { libc::sleep(cfg.persistent) };
+            // A signal ends the unix sleep early, as in the C.
+            #[cfg(unix)]
+            // SAFETY: sleep has no preconditions.
+            unsafe {
+                libc::sleep(cfg.persistent)
+            };
+            #[cfg(windows)]
+            std::thread::sleep(std::time::Duration::from_secs(u64::from(cfg.persistent)));
         }
         if signalled || cfg.persistent == 0 {
             return ret;

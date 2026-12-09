@@ -22,6 +22,7 @@ frustivpn-saml = { path = "crates/saml" }
 frustivpn-userinput = { path = "crates/userinput" }
 frustivpn-xml = { path = "crates/xml" }
 frustivpn-ipc = { path = "crates/ipc" }
+frustivpn-ppp = { path = "crates/ppp" }
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }

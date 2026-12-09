@@ -1,6 +1,7 @@
 //! Overwrites a secret in the process's own argv so `ps` cannot show it (main.c does this for -p).
 //! Unsafe is confined here.
 
+#[cfg(unix)]
 use std::ffi::{c_char, c_int};
 
 #[cfg(target_os = "macos")]
@@ -29,6 +30,11 @@ mod captured {
     static INIT: extern "C" fn(c_int, *mut *mut c_char, *mut *mut c_char) = capture;
 }
 
+#[cfg(windows)]
+/// The command line of a Windows process is not rewritten: the password warning covers it.
+pub fn scrub(_idx: usize, _offset: usize, _len: usize) {}
+
+#[cfg(unix)]
 fn argv() -> (usize, *mut *mut c_char) {
     #[cfg(target_os = "macos")]
     // SAFETY: both functions return pointers to the process's own argc/argv, valid for its life.
@@ -42,6 +48,7 @@ fn argv() -> (usize, *mut *mut c_char) {
     }
 }
 
+#[cfg(unix)]
 /// Replaces `len` bytes of argv[`idx`] from byte `offset` with '*'. Out-of-range requests do nothing.
 pub fn scrub(idx: usize, offset: usize, len: usize) {
     let (argc, argv) = argv();
