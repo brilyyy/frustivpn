@@ -1,5 +1,0 @@
-bin.name = "frustivpn"
-args = ["-c", "missing-input.txt", "-vvvv"]
-status.code = 254
-fs.sandbox = true
-fs.base = "trap-234-c.in"

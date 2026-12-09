@@ -62,8 +62,8 @@ pppd:
 
 Configuration file:
   Options can be taken from a configuration file; options on the command line override it.
-  Default: /usr/local/etc/frustivpn/config.toml (or the legacy `config` when only that exists);
-  use -c to choose another. A TOML file looks like:
+  Default: /usr/local/etc/frustivpn/config.toml;
+  use -c to choose another. The file is TOML and looks like:
 
       host = "vpn-gateway"
       port = 8443

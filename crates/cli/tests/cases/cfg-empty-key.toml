@@ -1,5 +1,0 @@
-bin.name = "frustivpn"
-args = ["-c", "c.conf", "-vvvv"]
-status.code = 0
-fs.sandbox = true
-fs.base = "cfg-empty-key.in"

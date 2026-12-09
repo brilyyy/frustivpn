@@ -25,8 +25,8 @@ It spawns a pppd process and operates the communication between the gateway and 
 
 const CONFIG_HELP: &str = "Configuration file:\n  \
 Options can be taken from a configuration file; options on the command line override it.\n  \
-Default: /usr/local/etc/frustivpn/config.toml (or the legacy `config` when only that exists);\n  \
-use -c to choose another. A TOML file looks like:\n\n      \
+Default: /usr/local/etc/frustivpn/config.toml;\n  \
+use -c to choose another. The file is TOML and looks like:\n\n      \
 host = \"vpn-gateway\"\n      port = 8443\n      username = \"foo\"\n      password = \"bar\"\n      \
 trusted-cert = [\"certificatedigest4daa8c5fe6c...\", \"othercertificatedigest6631bf...\"]\n\n  \
 See man frustivpn(1) for all keys.";
@@ -390,17 +390,7 @@ fn scrub_password(args: &[OsString], pw: &[u8]) {
 fn parse_and_prepare(args: &[OsString]) -> Result<Config, End> {
     let mut ret = 1;
     let dir = format!("{}/frustivpn", sysconfdir());
-    let toml_default = format!("{dir}/config.toml");
-    let legacy = format!("{dir}/config");
-    // TOML is the default; the legacy `config` is only used when it is the one that exists.
-    let mut config_file = if !std::path::Path::new(&toml_default).exists()
-        && std::path::Path::new(&legacy).exists()
-    {
-        legacy
-    } else {
-        toml_default
-    }
-    .into_bytes();
+    let mut config_file = format!("{dir}/config.toml").into_bytes();
     let mut cfg = Config::with_defaults();
     let mut cli_cfg = Config::default();
 

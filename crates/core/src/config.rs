@@ -1,7 +1,6 @@
 //! config.c: `Config` (= struct vpn_config), the config-file parser, `merge_config`.
 //! Build flags of the macOS reference build: pppd (not ppp), no resolvconf (Linux: resolvconf).
 
-use std::io::BufRead;
 use std::net::Ipv4Addr;
 
 use crate::log::B;
@@ -282,66 +281,13 @@ fn tob(v: &[u8]) -> i32 {
     strtob(Some(v))
 }
 
-fn strip(s: &[u8]) -> &[u8] {
-    let mut s = s;
-    while let [c, rest @ ..] = s {
-        if !isspace(*c) {
-            break;
-        }
-        s = rest;
-    }
-    // The C loop stops at index 1: the first character is never removed.
-    let mut end = s.len();
-    while end > 1 && isspace(s[end - 1]) {
-        end -= 1;
-    }
-    &s[..end]
-}
-
-/// `load_config`: reads `filename` into `cfg`. `Err` is the errno (C returns `-errno`).
-/// A bad key ends the load early and still returns `Ok`, as in the C.
+/// `load_config`: reads the TOML file `filename` into `cfg`. `Err` is the errno (C returns
+/// `-errno`). A bad key ends the load early and still returns `Ok`, as in the C.
 ///
-/// A file named `*.toml` is parsed as TOML instead: same kebab-case keys, each top-level
-/// entry goes through the same validation as a legacy `key = value` line. Strings, booleans
-/// (`true` -> 1) and integers are passed as text; an array is applied once per element
-/// (`trusted-cert = ["aa", "bb"]`). Anything else is warned about and skipped.
+/// Same kebab-case keys as the command line. Strings, booleans (`true` -> 1) and integers are
+/// passed as text; an array is applied once per element (`trusted-cert = ["aa", "bb"]`).
+/// Anything else is warned about and skipped.
 pub fn load_config(cfg: &mut Config, filename: &[u8]) -> Result<(), i32> {
-    use std::os::unix::ffi::OsStrExt;
-    if filename.ends_with(b".toml") {
-        return load_toml(cfg, filename);
-    }
-    let file = std::fs::File::open(std::ffi::OsStr::from_bytes(filename))
-        .map_err(|e| e.raw_os_error().unwrap_or(libc::EIO))?;
-    let mut reader = std::io::BufReader::new(file);
-    let mut raw = Vec::new();
-    loop {
-        raw.clear();
-        match reader.read_until(b'\n', &mut raw) {
-            Ok(0) => return Ok(()),
-            Ok(_) => {}
-            Err(e) => return Err(e.raw_os_error().unwrap_or(libc::EIO)),
-        }
-        // getline's length counts everything; the string functions see up to the first NUL.
-        if raw.len() < 2 {
-            continue;
-        }
-        let line = &raw[..raw.iter().position(|&c| c == 0).unwrap_or(raw.len())];
-        if line.first() == Some(&b'#') {
-            continue;
-        }
-        let Some(eq) = line.iter().position(|&c| c == b'=') else {
-            log_warn!("Bad line in configuration file: \"{}\".\n", B(line));
-            continue;
-        };
-        let key = strip(&line[..eq]);
-        let val = strip(&line[eq + 1..]);
-        if !apply(cfg, key, val) {
-            return Ok(());
-        }
-    }
-}
-
-fn load_toml(cfg: &mut Config, filename: &[u8]) -> Result<(), i32> {
     use std::os::unix::ffi::OsStrExt;
     let bytes = std::fs::read(std::ffi::OsStr::from_bytes(filename))
         .map_err(|e| e.raw_os_error().unwrap_or(libc::EIO))?;
@@ -384,7 +330,7 @@ fn load_toml(cfg: &mut Config, filename: &[u8]) -> Result<(), i32> {
     Ok(())
 }
 
-/// One `key = value` line. `false` means the C did `goto err_free` (stop reading).
+/// One config entry. `false` means the C did `goto err_free` (stop reading).
 fn apply(cfg: &mut Config, key: &[u8], val: &[u8]) -> bool {
     let sval = val.to_vec();
     macro_rules! bool_opt {
@@ -588,13 +534,6 @@ mod tests {
     }
 
     #[test]
-    fn strip_keeps_first_char() {
-        assert_eq!(strip(b"  a b \n"), b"a b");
-        assert_eq!(strip(b"\n"), b"");
-        assert_eq!(strip(b"x"), b"x");
-    }
-
-    #[test]
     fn merge_overrides_only_set_fields() {
         let mut dst = Config::with_defaults();
         dst.username = b"a".to_vec();
@@ -609,40 +548,5 @@ mod tests {
             (&b"a"[..], 0, 1)
         );
         assert_eq!(dst.cert_whitelist, [b"x".to_vec()]);
-    }
-
-    fn temp(name: &str) -> std::path::PathBuf {
-        std::env::temp_dir().join(format!("ofv-{name}-{}", std::process::id()))
-    }
-
-    #[test]
-    fn load_stops_at_bad_key() {
-        let f = temp("badkey");
-        std::fs::write(&f, "host = gw\nport=8443\nbogus=1\nusername=late\n").unwrap();
-        let mut c = Config::with_defaults();
-        let name = f.to_str().unwrap().as_bytes();
-        assert_eq!(load_config(&mut c, name), Ok(()));
-        assert_eq!(
-            (&c.gateway_host[..], c.gateway_port, &c.username[..]),
-            (&b"gw"[..], 8443, &b""[..])
-        );
-        std::fs::remove_file(&f).unwrap();
-        assert_eq!(load_config(&mut c, name), Err(libc::ENOENT));
-    }
-
-    #[test]
-    fn non_utf8_values_keep_their_bytes() {
-        let f = temp("latin1");
-        let mut text =
-            b"username = us\xe9r\npassword = p\xe9ss\xff\nuser-agent = \xc0UA\n".to_vec();
-        text.extend_from_slice(b"pppd-ipparam = \x80\n");
-        std::fs::write(&f, text).unwrap();
-        let mut c = Config::with_defaults();
-        assert_eq!(load_config(&mut c, f.to_str().unwrap().as_bytes()), Ok(()));
-        std::fs::remove_file(&f).unwrap();
-        assert_eq!(c.username, b"us\xe9r");
-        assert_eq!(c.password, b"p\xe9ss\xff");
-        assert_eq!(c.user_agent.as_deref(), Some(&b"\xc0UA"[..]));
-        assert_eq!(c.pppd_ipparam.as_deref(), Some(&b"\x80"[..]));
     }
 }

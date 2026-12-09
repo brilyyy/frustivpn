@@ -92,13 +92,3 @@ fn latin1_password_in_argv_keeps_bytes() {
     );
     assert!(!has(&out, "\u{fffd}".as_bytes()), "{shown}");
 }
-
-#[test]
-fn latin1_password_in_config_file_keeps_bytes() {
-    let out = debug_output(&[b"h"], Some(b"username = u\npassword = p\xe9ss\n"), "file");
-    let shown = String::from_utf8_lossy(&out).into_owned();
-    assert!(
-        has(&out, b"Configuration password = \"p\xe9ss\""),
-        "{shown}"
-    );
-}

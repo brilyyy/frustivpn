@@ -4,7 +4,7 @@
 
 A Fortinet SSL VPN client written in Rust. It is a port of
 [openfortivpn](https://github.com/adrienverge/openfortivpn) 1.24.2. The command line and the
-config file work the same way as openfortivpn's. It also reads config files written in TOML.
+config file keys work the same way as openfortivpn's; the config file is TOML.
 
 frustivpn opens a TLS tunnel to the gateway, logs in (password, OTP, client certificate,
 smartcard or SAML), then starts `pppd` and passes traffic between the two. It can set routes
@@ -26,7 +26,7 @@ curl -fsSL https://raw.githubusercontent.com/brilyyy/frustivpn/main/install.sh |
 ```
 
 Or from a checkout: `git clone https://github.com/brilyyy/frustivpn.git && cd frustivpn && ./install.sh`.
-Set `FRUSTIVPN_REF=v0.2.1` to install a tag instead of `main`.
+Set `FRUSTIVPN_REF=v0.2.2` to install a tag instead of `main`.
 
 This builds a release binary and installs it to `/usr/local/bin/frustivpn`. It uses `sudo` only
 when that directory isn't writable. It also writes `/usr/local/etc/frustivpn/config.toml.example`
@@ -50,11 +50,8 @@ certificate's sha256 digest. Check that the digest is the right one, then add it
 
 ## Configuration
 
-Without `-c`, frustivpn reads `/usr/local/etc/frustivpn/config.toml`. If that file doesn't
-exist, it reads `/usr/local/etc/frustivpn/config`. Options on the command line override the
+Without `-c`, frustivpn reads `/usr/local/etc/frustivpn/config.toml`. Options on the command line override the
 config file. The keys are the long option names.
-
-TOML (for files named `*.toml`):
 
 ```toml
 host = "vpn.example.com"
@@ -62,17 +59,6 @@ port = 443
 username = "me"
 set-dns = true
 trusted-cert = ["4daa8c5fe6c...", "6631bf..."]
-```
-
-Any other file name is read in the openfortivpn format:
-
-```
-# this is a comment
-host = vpn.example.com
-port = 443
-username = me
-trusted-cert = 4daa8c5fe6c...
-trusted-cert = 6631bf...
 ```
 
 Some options are only accepted on the command line, as in openfortivpn: `cookie` and

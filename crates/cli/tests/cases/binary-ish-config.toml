@@ -1,5 +1,0 @@
-bin.name = "frustivpn"
-args = ["-c", "c.conf", "-vv"]
-status.code = 0
-fs.sandbox = true
-fs.base = "binary-ish-config.in"

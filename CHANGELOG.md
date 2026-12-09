@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.2] - 2026-12-10
+
+### Removed
+- **Breaking:** the openfortivpn `key = value` config format and the legacy `config` default file. Config files are TOML only, whatever their name.
+
 ## [0.2.1] - 2026-12-09
 
 ### Changed
@@ -24,5 +29,6 @@
 - `--version` and the `-v` startup log report the crate version instead of the upstream openfortivpn version.
 - TOML configuration files.
 
+[0.2.2]: https://github.com/brilyyy/frustivpn/compare/v0.2.1...v0.2.2
 [0.2.0]: https://github.com/brilyyy/frustivpn/compare/30ff951...v0.2.0
 [0.1.1]: https://github.com/brilyyy/frustivpn/commit/30ff951

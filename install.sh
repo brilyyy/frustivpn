@@ -44,7 +44,7 @@ echo "==> Installing $BINDIR/frustivpn"
 $SUDO mkdir -p "$BINDIR" "$CONFDIR"
 $SUDO install -m 755 target/release/frustivpn "$BINDIR/frustivpn"
 
-if [ ! -e "$CONFDIR/config.toml" ] && [ ! -e "$CONFDIR/config" ]; then
+if [ ! -e "$CONFDIR/config.toml" ]; then
     echo "==> Writing example config $CONFDIR/config.toml.example"
     $SUDO sh -c "cat > '$CONFDIR/config.toml.example'" <<'EOF'
 # Copy to config.toml and edit. Keys are the long command-line options.

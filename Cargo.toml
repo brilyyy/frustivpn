@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.2.1"
+version = "0.2.2"
 edition = "2024"
 rust-version = "1.97"
 publish = false
@@ -11,7 +11,7 @@ publish = false
 [workspace.dependencies]
 openssl = "0.10"
 libc = "0.2"
-toml = "1"
+toml = { version = "1", features = ["preserve_order"] }
 frustivpn-core = { path = "crates/core" }
 frustivpn-config = { path = "crates/config" }
 frustivpn-hdlc = { path = "crates/hdlc" }
